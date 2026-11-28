@@ -1,0 +1,267 @@
+/* ==========================================================
+   오너(Owner) 페이지 스타일 — 참고 사이트의 owner 화면을 O.home 테마 변수에 맞춘 것.
+   색은 전부 테마 변수(--panel, --ink, --accent …)를 따라가므로 환경설정 > 디자인에서 바뀐다.
+   ========================================================== */
+
+.ow {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+/* ---------- 왼쪽 : 프로필 카드 ---------- */
+.ow-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 34px 28px 26px;
+  border-radius: calc(var(--radius) * 2);
+}
+.ow-avatar {
+  flex: none;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: var(--line) center top / cover no-repeat;
+  box-shadow: 0 0 0 5px var(--panel-solid), 0 0 0 6px var(--line);
+}
+.ow-avatar.is-square { border-radius: 34px; }
+.ow-avatar.is-empty { background: transparent; border: 1px dashed var(--line); box-shadow: none; }
+.ow-name {
+  margin-top: 20px;
+  font-size: calc(26px * var(--fs, 1));
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.ow-en {
+  margin-top: 5px;
+  font-size: calc(11px * var(--fs, 1));
+  font-weight: 600;
+  letter-spacing: .3em;
+  color: var(--faint);
+}
+.ow-intro {
+  margin-top: 14px;
+  font-size: calc(13.5px * var(--fs, 1));
+  line-height: 1.75;
+  white-space: pre-line;
+  color: var(--sub);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- 배너 ---------- */
+.ow-banners {
+  width: 100%;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--line);
+  text-align: left;
+}
+.bn-label {
+  margin-bottom: 8px;
+  font-size: calc(10.5px * var(--fs, 1));
+  font-weight: 700;
+  letter-spacing: .22em;
+  color: var(--faint);
+}
+.bn-group { margin-bottom: 14px; }
+.bn-group:last-child { margin-bottom: 0; }
+.bn-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--bn-cols, 2), minmax(0, 1fr));
+  gap: 7px;
+}
+.bn-item {
+  display: block;
+  min-width: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  line-height: 0;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.bn-item img { display: block; width: 100%; height: auto; }
+a.bn-item:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0, 0, 0, .18); }
+.bn-item.is-text {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 1;
+  padding: 0 6px;
+  border: 1px dashed var(--line);
+  line-height: 1.2;
+  font-size: calc(11px * var(--fs, 1));
+  font-weight: 600;
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bn-item.is-text span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* ---------- 오른쪽 : 탭 + 링크 버튼 ---------- */
+.ow-right { min-width: 0; }
+.ow-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+}
+.ow-nav { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.ow-tab {
+  padding: 7px 14px;
+  font-size: calc(14px * var(--fs, 1));
+  font-weight: 700;
+  color: var(--page-desc);
+  border-bottom: 2px solid transparent;
+  transition: color .15s, border-color .15s;
+  cursor: var(--cur-pointer, pointer);
+}
+.ow-tab:hover { color: var(--page-title); }
+.ow-tab.on { color: var(--page-title); border-bottom-color: var(--accent-soft); }
+
+.ow-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ow-nav:not(:empty) + .ow-links::before {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 20px;
+  margin-right: 4px;
+  background: var(--line-dark);
+}
+.ow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-size: calc(12.5px * var(--fs, 1));
+  font-weight: 700;
+  color: var(--ink);
+  transition: background .2s, color .2s, border-color .2s, transform .2s;
+}
+.ow-link i {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--line);
+  font-style: normal;
+  font-size: 10px;
+  transition: background .2s;
+}
+.ow-link:hover { background: var(--accent); border-color: var(--accent); color: #fff; transform: translateY(-2px); }
+.ow-link:hover i { background: rgba(255, 255, 255, .25); }
+
+/* ---------- 탭 내용 ---------- */
+.ow-panel { padding: 30px 34px 14px; border-radius: calc(var(--radius) * 2); min-height: 240px; }
+
+.ow-sec { margin-bottom: 34px; }
+.ow-sec:last-child { margin-bottom: 18px; }
+.ow-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: 400px;
+  padding: 11px 18px;
+  background: var(--btn-dark, var(--ink));
+  color: var(--btn-dark-fg, #fff);
+  box-shadow: 5px 5px 0 var(--line);
+}
+.ow-sec-head h3 { font-size: calc(19px * var(--fs, 1)); font-weight: 800; letter-spacing: -.01em; }
+.ow-sec-head span { font-size: calc(10.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .3em; opacity: .65; }
+
+.ow-text {
+  margin-top: 18px;
+  font-size: calc(14px * var(--fs, 1));
+  line-height: 1.85;
+  white-space: pre-line;
+  color: var(--ink);
+}
+.ow-sec.plain .ow-text:first-child, .ow-sec.plain .ow-rows:first-child { margin-top: 0; }
+
+.ow-rows {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  margin-top: 14px;
+  font-size: calc(14px * var(--fs, 1));
+}
+.ow-rows dt, .ow-rows dd { padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.ow-rows dt { font-weight: 700; color: var(--sub); padding-right: 12px; }
+.ow-rows dd { color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+
+.ow-gal {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.ow-gal-item {
+  display: block;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  line-height: 0;
+  background: var(--line);
+  cursor: var(--cur-pointer, pointer);
+}
+.ow-gal-item img { display: block; width: 100%; height: auto; transition: transform .25s ease; }
+.ow-gal-item:hover img { transform: scale(1.03); }
+.ow-gal-item .ph { display: block; aspect-ratio: 1; }
+
+/* ---------- 편집 화면 ---------- */
+.ow-ed { display: grid; gap: 22px; padding: 26px; }
+.ow-ed-block { display: grid; gap: 10px; padding-bottom: 22px; border-bottom: 1px dashed var(--line); }
+.ow-ed-block:last-of-type { border-bottom: none; padding-bottom: 0; }
+.ow-ed-block > h4 { font-size: calc(14px * var(--fs, 1)); font-weight: 800; color: var(--ink); }
+.ow-ed-block > h4 small { margin-left: 8px; font-size: calc(11px * var(--fs, 1)); font-weight: 500; color: var(--faint); }
+.ow-ed-box { display: grid; gap: 8px; padding: 14px; border: 1.5px solid var(--line); border-radius: var(--radius-s); }
+.ow-ed-sec { display: grid; gap: 8px; padding: 12px; margin-top: 4px; border-radius: var(--radius-s); background: rgba(0, 0, 0, .03); }
+.ow-ed-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ow-ed-row > .k-input { flex: 1 1 160px; min-width: 0; }
+.ow-mini { height: 28px; padding: 0 11px; font-size: calc(11px * var(--fs, 1)); display: inline-flex; align-items: center; }
+.ow-thumb {
+  display: inline-block;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--line);
+  vertical-align: middle;
+}
+.ow-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ow-ed-img { position: relative; display: inline-block; }
+.ow-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 9px;
+  display: grid;
+  place-items: center;
+  cursor: var(--cur-pointer, pointer);
+}
+
+/* ---------- 모바일 : 세로로 쌓기 ---------- */
+@media (max-width: 860px) {
+  .ow { grid-template-columns: minmax(0, 1fr); }
+  .ow-card { padding: 28px 20px 22px; }
+  .ow-intro { display: block; -webkit-line-clamp: unset; }
+  .ow-panel { padding: 22px 18px 8px; }
+  .ow-rows { grid-template-columns: 96px minmax(0, 1fr); }
+  .ow-ed { padding: 18px; }
+}
