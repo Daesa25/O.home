@@ -29,6 +29,8 @@ export const FEATURES: { href: string; label: string }[] = [
   { href: '/guest', label: '방명록' },
   { href: '/intro', label: '소개' },
   { href: '/owner', label: '오너' },
+  { href: '/oc', label: 'OC' },
+  { href: '/pair', label: '페어' },
 ];
 
 export const DEFAULT_MENU: MenuItem[] = [

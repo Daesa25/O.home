@@ -185,7 +185,7 @@ function Upload({ multiple, onRefs, children }: {
     <>
       <input ref={ref} type="file" accept="image/*" multiple={multiple} style={{ display: 'none' }}
         onChange={async e => {
-          const files = Array.from(e.target.files ?? []);
+          const files: File[] = Array.from(e.target.files ?? []);
           e.target.value = '';
           if (!files.length) return;
           try {

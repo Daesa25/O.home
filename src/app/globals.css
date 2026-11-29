@@ -207,8 +207,9 @@ a{color:inherit;text-decoration:none}
 .vol i::after{content:"";position:absolute;right:-4px;top:-3.5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 
 /* ---------- 공통 레이아웃 ---------- */
+/* 페이지 가로 폭: 기존 1180px의 1.5배(1770px). 줄이고 싶으면 아래 .page의 1770px만 바꾸면 된다 */
 /* 하단 여백은 BGM 미니 플레이어(약 73px)를 가리지 않는 최소치 — 과하면 불필요한 스크롤 발생 */
-.page{max-width:1180px;margin:0 auto;padding:16px 28px calc(80px + var(--bgm-h,0px));animation:fade .35s} /* --bgm-h: 바닥에 붙은 BGM 바가 덮는 높이 (BgmPlayer가 잰다) */
+.page{max-width:var(--page-w,1770px);margin:0 auto;padding:16px 28px calc(80px + var(--bgm-h,0px));animation:fade .35s} /* --bgm-h: 바닥에 붙은 BGM 바가 덮는 높이 (BgmPlayer가 잰다) */
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
 /* min-height: 우측 액션은 절대배치라 헤더 높이에 안 잡힌다 — 헤더가 짧아지면(설명 숨김·제목 숨김
    ·상세처럼 제목을 0높이로 둔 경우) 액션이 위로 삐져나가 상단 메뉴에 잘려 들어간다 (v2.0 사용자 발견).
