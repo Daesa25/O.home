@@ -12,11 +12,11 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import './oc.css';
 import { useAuth } from '@/lib/auth';
-import { useOc, defaultOc, blankChar, OcDoc, OcChar, OcVersion, OcTab, OcStat } from '@/lib/ocStore';
+import { useOc, defaultOc, blankChar, OcDoc, OcChar, OcVersion, OcTab, OcStat, OcRelation } from '@/lib/ocStore';
 import { usePair } from '@/lib/pairStore';
 import { newId } from '@/lib/postStore';
 import {
-  SectionsView, TabsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard,
+  SectionsView, TabsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Fld, EdTabs,
   themeVars, move, patchAt, removeAt, uniqueId,
 } from '@/components/owner/shared';
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
@@ -62,11 +62,23 @@ function RelGroup({ title, children, count }: { title: string; children: React.R
 
 function Relations({ ch, chars }: { ch: OcChar; chars: OcChar[] }) {
   const [pairDoc] = usePair();
-  const pairs = pairDoc.pairs.filter(p => p.members.some(m => m.oc === ch.id));
-  const mates = ch.faction ? chars.filter(o => o.id !== ch.id && o.faction === ch.faction) : [];
-  if (!pairs.length && !mates.length) return null;
+  const pairs = ch.autoPairs ? pairDoc.pairs.filter(p => p.members.some(m => m.oc === ch.id)) : [];
+  const mates = ch.autoFaction && ch.faction ? chars.filter(o => o.id !== ch.id && o.faction === ch.faction) : [];
+  const manual = ch.relations;
+  if (!pairs.length && !mates.length && !manual.length) return null;
   return (
     <div className="rel">
+      {manual.length > 0 && (
+        <RelGroup title="Relations" count={manual.length}>
+          {manual.map(r => {
+            const oc = r.oc ? chars.find(o => o.id === r.oc) : undefined;
+            return oc
+              ? <RelCard key={r.id} href={`/oc?c=${encodeURIComponent(oc.id)}`} name={oc.name} sub={r.note || oc.en}
+                thumb={r.thumb || thumbOf(oc)} label={r.label} />
+              : <RelCard key={r.id} name={r.name || r.oc || ''} sub={r.note} thumb={r.thumb} label={r.label} />;
+          })}
+        </RelGroup>
+      )}
       {pairs.length > 0 && (
         <RelGroup title="Pair" count={pairs.length}>
           {pairs.map(p => {
@@ -132,7 +144,7 @@ function OcProfile({ ch, doc }: { ch: OcChar; doc: OcDoc }) {
         </ul>
       )}
 
-      <figure className="oc-stand">
+      <figure className={`oc-stand${ch.blendWhite ? ' is-blend' : ''}`}>
         {v.image
           ? <Pic key={`st-${v.id}-${v.image}`} src={v.image} alt={m.name} className="oc-stand-img" />
           : <div className="oc-stand-ph">STANDING IMAGE</div>}
@@ -194,189 +206,283 @@ function OcProfile({ ch, doc }: { ch: OcChar; doc: OcDoc }) {
 /* ---------- 편집 ---------- */
 
 type Edit = (fn: (d: OcDoc) => OcDoc) => void;
+type SetChar = (fn: (c: OcChar) => Partial<OcChar>) => void;
+type Sub = 'basic' | 'look' | 'stats' | 'ver' | 'tabs';
+const SUBS: { key: Sub; label: string }[] = [
+  { key: 'basic', label: '기본 정보' },
+  { key: 'look', label: '이미지 · 색' },
+  { key: 'stats', label: '능력치' },
+  { key: 'ver', label: '스탠딩 버전' },
+  { key: 'tabs', label: '탭 내용 · 관계' },
+];
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="cx-row"><span className="cx-lb oc-fl">{label}</span>{children}</div>;
-}
-
-function VersionEditor({ ch, setChar }: { ch: OcChar; setChar: (fn: (c: OcChar) => Partial<OcChar>) => void }) {
-  const del = useConfirmDelete();
-  const setVer = (vi: number, fn: (v: OcVersion) => Partial<OcVersion>) =>
-    setChar(c => ({ versions: c.versions.map((x, k) => (k === vi ? { ...x, ...fn(x) } : x)) }));
+/** 관계 탭 안에서 고치는 「직접 적는 관계 목록」 — OC 캐릭터를 연결하거나 글로만 적는다 */
+function RelationsEditor({ ch, chars, setChar }: { ch: OcChar; chars: OcChar[]; setChar: SetChar }) {
+  const others = chars.filter(c => c.id !== ch.id);
+  const setRel = (ri: number, fn: (r: OcRelation) => Partial<OcRelation>) =>
+    setChar(c => ({ relations: c.relations.map((x, k) => (k === ri ? { ...x, ...fn(x) } : x)) }));
   return (
-    <>
-      <p className="hint" style={{ margin: 0 }}>버전이 2개 이상이면 프로필 왼쪽에 바꿔 보는 버튼이 생겨요. 아래 칸을 비워 두면 캐릭터 기본 내용이 그대로 나와요.</p>
-      {ch.versions.map((v, vi) => (
-        <div className="cx-box" key={v.id}>
-          <div className="cx-row">
-            <KInput placeholder="버튼 이름 (예: 기본, AU, 성장)" value={v.label}
-              onChange={e => { const x = e.target.value; setVer(vi, () => ({ label: x })); }} />
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setChar(c => ({ versions: move(c.versions, vi, -1) }))}>▲</button>
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setChar(c => ({ versions: move(c.versions, vi, 1) }))}>▼</button>
-            {ch.versions.length > 1 && (
-              <button type="button" className="btn btn-ghost cx-mini"
-                onClick={() => del.ask(`「${v.label || '이름 없는 버전'}」 버전을 삭제할까요?`, () => setChar(c => ({ versions: removeAt(c.versions, vi) })))}>버전 삭제</button>
-            )}
+    <div className="ed-card">
+      <div className="ed-card-h"><b>관계 목록</b><span>OC에서 만든 캐릭터를 연결하거나, 글로만 적을 수 있어요</span></div>
+      {ch.relations.map((r, ri) => {
+        const linked = r.oc !== undefined;
+        return (
+          <div className="ed-rel" key={r.id}>
+            <div className="cx-row">
+              <b className="pr-ed-n">{ri + 1}</b>
+              <div className="pr-pick">
+                {others.map(c => (
+                  <button key={c.id} type="button" className={`pr-chip${r.oc === c.id ? ' on' : ''}`} onClick={() => setRel(ri, () => ({ oc: c.id }))}>
+                    <Thumb src={thumbOf(c)} /><span>{c.name || c.id}</span>
+                  </button>
+                ))}
+                <button type="button" className={`pr-chip pr-chip--text${!linked ? ' on' : ''}`} onClick={() => setRel(ri, () => ({ oc: undefined }))}>글로만 적기</button>
+              </div>
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => setChar(c => ({ relations: move(c.relations, ri, -1) }))}>▲</button>
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => setChar(c => ({ relations: move(c.relations, ri, 1) }))}>▼</button>
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => setChar(c => ({ relations: removeAt(c.relations, ri) }))}>빼기</button>
+            </div>
+            <div className="ed-grid">
+              <Fld label="관계 이름 (카드 위 라벨)">
+                <KInput placeholder="예: 라이벌, 소꿉친구" value={r.label ?? ''} onChange={e => { const x = e.target.value; setRel(ri, () => ({ label: x })); }} />
+              </Fld>
+              <Fld label="한 줄 설명 (카드 아래)">
+                <KInput placeholder="(선택)" value={r.note ?? ''} onChange={e => { const x = e.target.value; setRel(ri, () => ({ note: x })); }} />
+              </Fld>
+              {!linked && (
+                <Fld label="이름" wide>
+                  <KInput placeholder="글로만 적을 때 카드에 나오는 이름" value={r.name ?? ''} onChange={e => { const x = e.target.value; setRel(ri, () => ({ name: x })); }} />
+                </Fld>
+              )}
+            </div>
+            <ImageField label={linked ? '이미지 (비우면 그 캐릭터 이미지)' : '이미지 (선택)'} value={r.thumb} onChange={x => setRel(ri, () => ({ thumb: x }))} />
           </div>
-          <ImageField label="스탠딩" value={v.image} onChange={x => setVer(vi, () => ({ image: x }))} />
-          <ColorField label="대표색(이 버전만)" value={v.color} onChange={x => setVer(vi, () => ({ color: x }))} />
-          <Field label="태그"><KInput placeholder="비우면 기본" value={v.tag ?? ''} onChange={e => { const x = e.target.value; setVer(vi, () => ({ tag: x })); }} /></Field>
-          <Field label="한 줄 소개"><KInput placeholder="비우면 기본" value={v.subtitle ?? ''} onChange={e => { const x = e.target.value; setVer(vi, () => ({ subtitle: x })); }} /></Field>
-          <Field label="짧은 설명"><KInput placeholder="비우면 기본" value={v.desc ?? ''} onChange={e => { const x = e.target.value; setVer(vi, () => ({ desc: x })); }} /></Field>
-          <label className="cx-chk">
-            <input type="checkbox" checked={!!v.tabs}
-              onChange={e => {
-                const on = e.target.checked;
-                setVer(vi, () => ({ tabs: on ? JSON.parse(JSON.stringify(ch.tabs)) as OcTab[] : undefined }));
-              }} />
-            이 버전만 다른 탭 내용 쓰기 (켜면 지금 탭을 복사해서 시작해요)
-          </label>
-          {v.tabs && (
-            <TabsEditor<OcTab> tabs={v.tabs} withAuto
-              make={() => ({ id: `t-${newId()}`, name: '', sections: [] })}
-              edit={fn => setVer(vi, cur => ({ tabs: fn(cur.tabs ?? []) }))} />
-          )}
-        </div>
-      ))}
-      <div><button type="button" className="btn btn-ghost cx-mini"
-        onClick={() => setChar(c => ({ versions: [...c.versions, { id: `${c.id}-v${newId()}`, label: '', image: '' }] }))}>＋ 버전 추가</button></div>
-      {del.element}
-    </>
-  );
-}
-
-function CharEditor({ ch, setChar }: { ch: OcChar; setChar: (fn: (c: OcChar) => Partial<OcChar>) => void }) {
-  const txt = (label: string, value: string | undefined, set: (x: string) => Partial<OcChar>, ph?: string) => (
-    <Field label={label}>
-      <KInput placeholder={ph} value={value ?? ''} onChange={e => { const x = e.target.value; setChar(() => set(x)); }} />
-    </Field>
-  );
-  const setStats = (fn: (s: OcStat[]) => OcStat[]) => setChar(c => ({ stats: fn(c.stats) }));
-  return (
-    <div className="oc-ed-char">
-      <p className="hint" style={{ margin: 0 }}>고유 이름: <b>{ch.id}</b> — 주소와 페어 연결에 쓰여서 바꿀 수 없어요.</p>
-      {txt('이름', ch.name, x => ({ name: x }))}
-      {txt('영문 이름', ch.en, x => ({ en: x }))}
-      {txt('태그', ch.tag, x => ({ tag: x }), '예: No.01 · 주인공')}
-      {txt('한 줄 소개', ch.subtitle, x => ({ subtitle: x }))}
-      <Field label="짧은 설명">
-        <KTextarea value={ch.desc ?? ''} style={{ minHeight: 56 }} onChange={e => { const x = e.target.value; setChar(() => ({ desc: x })); }} />
-      </Field>
-      <ImageField label="목록 이미지" value={ch.thumb} onChange={x => setChar(() => ({ thumb: x }))} />
-      <ColorField label="대표색" value={ch.color} onChange={x => setChar(() => ({ color: x }))} />
+        );
+      })}
       <div className="cx-row">
-        <span className="cx-lb oc-fl">스탠딩 높이</span>
-        <KStep value={ch.standingSize ?? 780} min={300} max={1400} step={20} suffix="px"
-          onChange={x => setChar(() => ({ standingSize: x }))} />
+        {others.length > 0 && (
+          <button type="button" className="btn btn-ghost cx-mini"
+            onClick={() => setChar(c => ({ relations: [...c.relations, { id: `rel-${newId()}`, oc: others[0].id }] }))}>＋ OC에서 고르기</button>
+        )}
+        <button type="button" className="btn btn-ghost cx-mini"
+          onClick={() => setChar(c => ({ relations: [...c.relations, { id: `rel-${newId()}`, name: '' }] }))}>＋ 글로만 추가</button>
       </div>
-      {txt('소속 진영', ch.faction, x => ({ faction: x }), '같은 글자끼리 관계 탭에 모여요')}
-
-      <h5 className="oc-ed-h">진영 로고 / SD (오른쪽 위)</h5>
-      <ImageField label="이미지" value={ch.badge.image} onChange={x => setChar(c => ({ badge: { ...c.badge, image: x } }))} />
-      <Field label="굵은 글자"><KInput value={ch.badge.title ?? ''} onChange={e => { const x = e.target.value; setChar(c => ({ badge: { ...c.badge, title: x } })); }} /></Field>
-      <Field label="작은 글자"><KInput value={ch.badge.sub ?? ''} onChange={e => { const x = e.target.value; setChar(c => ({ badge: { ...c.badge, sub: x } })); }} /></Field>
-
-      <h5 className="oc-ed-h">능력치 막대 <small>비우면 숨겨져요</small></h5>
       <div className="cx-row">
-        <span className="cx-lb oc-fl">기본 최대치</span>
-        <KStep value={ch.statMax} min={1} max={9999} step={ch.statMax >= 100 ? 10 : 1}
-          onChange={x => setChar(() => ({ statMax: x }))} />
-        <span className="cx-lb">막대가 가득 차는 값 (예: 10단계면 10)</span>
+        <label className="cx-chk"><input type="checkbox" checked={ch.autoPairs} onChange={e => { const v = e.target.checked; setChar(() => ({ autoPairs: v })); }} />이 캐릭터가 들어간 페어를 자동으로 보여주기</label>
+        <label className="cx-chk"><input type="checkbox" checked={ch.autoFaction} onChange={e => { const v = e.target.checked; setChar(() => ({ autoFaction: v })); }} />같은 진영 캐릭터를 자동으로 보여주기</label>
       </div>
-      {ch.stats.map((s, i) => (
-        <div className="cx-row" key={i}>
-          <KInput placeholder="항목 이름" value={s.name} onChange={e => { const x = e.target.value; setStats(ss => patchAt(ss, i, { name: x })); }} />
-          <span className="cx-lb">값</span>
-          <KStep value={s.value} min={0} max={s.max ?? ch.statMax} step={1} onChange={x => setStats(ss => patchAt(ss, i, { value: x }))} />
-          <span className="cx-lb">최대(0=기본)</span>
-          <KStep value={s.max ?? 0} min={0} max={9999} step={1} onChange={x => setStats(ss => patchAt(ss, i, { max: x > 0 ? x : undefined }))} />
-          <button type="button" className="btn btn-ghost cx-mini" onClick={() => setStats(ss => removeAt(ss, i))}>삭제</button>
-        </div>
-      ))}
-      <div><button type="button" className="btn btn-ghost cx-mini" onClick={() => setStats(ss => [...ss, { name: '', value: Math.round(ch.statMax / 2) }])}>＋ 능력치 추가</button></div>
-
-      <h5 className="oc-ed-h">스탠딩 버전</h5>
-      <VersionEditor ch={ch} setChar={setChar} />
-
-      <h5 className="oc-ed-h">탭 내용 <small>프로필 오른쪽 탭 버튼과 그 안의 내용</small></h5>
-      <TabsEditor<OcTab> tabs={ch.tabs} withAuto
-        make={() => ({ id: `t-${newId()}`, name: '', sections: [] })}
-        edit={fn => setChar(c => ({ tabs: fn(c.tabs) }))} />
     </div>
   );
 }
 
-function OcEditor({ doc, edit, onlyId, onDelete }: { doc: OcDoc; edit: Edit; onlyId?: string; onDelete: (id: string) => void }) {
+function VersionEditor({ ch, setChar }: { ch: OcChar; setChar: SetChar }) {
   const del = useConfirmDelete();
-  const [openId, setOpenId] = useState<string>(doc.chars[0]?.id ?? '');
-  const setChar = (ci: number) => (fn: (c: OcChar) => Partial<OcChar>) =>
+  const [sel, setSel] = useState(0);
+  const vi = Math.min(sel, ch.versions.length - 1);
+  const v = ch.versions[vi];
+  const setVer = (fn: (v: OcVersion) => Partial<OcVersion>) =>
+    setChar(c => ({ versions: c.versions.map((x, k) => (k === vi ? { ...x, ...fn(x) } : x)) }));
+  return (
+    <div className="ed-body">
+      <p className="hint" style={{ margin: 0 }}>버전이 2개 이상이면 프로필 왼쪽에 바꿔 보는 버튼이 생겨요. 아래 칸을 비워 두면 캐릭터 기본 내용이 그대로 나와요.</p>
+      <div className="ed-chips">
+        {ch.versions.map((x, i) => (
+          <button key={x.id} type="button" className={`ed-chip${i === vi ? ' on' : ''}`} onClick={() => setSel(i)}>{x.label || '(이름 없음)'}</button>
+        ))}
+        <button type="button" className="ed-chip ed-chip--add"
+          onClick={() => { setChar(c => ({ versions: [...c.versions, { id: `${c.id}-v${newId()}`, label: '', image: '' }] })); setSel(ch.versions.length); }}>＋ 버전 추가</button>
+      </div>
+      {v && (
+        <div className="ed-card" key={v.id}>
+          <div className="ed-grid">
+            <Fld label="버튼 이름"><KInput placeholder="예: 기본, AU, 성장" value={v.label} onChange={e => { const x = e.target.value; setVer(() => ({ label: x })); }} /></Fld>
+            <Fld label="태그"><KInput placeholder="비우면 기본" value={v.tag ?? ''} onChange={e => { const x = e.target.value; setVer(() => ({ tag: x })); }} /></Fld>
+            <Fld label="한 줄 소개"><KInput placeholder="비우면 기본" value={v.subtitle ?? ''} onChange={e => { const x = e.target.value; setVer(() => ({ subtitle: x })); }} /></Fld>
+            <Fld label="짧은 설명"><KInput placeholder="비우면 기본" value={v.desc ?? ''} onChange={e => { const x = e.target.value; setVer(() => ({ desc: x })); }} /></Fld>
+          </div>
+          <ImageField label="스탠딩" value={v.image} onChange={x => setVer(() => ({ image: x }))} />
+          <ColorField label="대표색(이 버전만)" value={v.color} onChange={x => setVer(() => ({ color: x }))} />
+          <div className="cx-row">
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { setChar(c => ({ versions: move(c.versions, vi, -1) })); setSel(Math.max(vi - 1, 0)); }}>◀ 앞으로</button>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { setChar(c => ({ versions: move(c.versions, vi, 1) })); setSel(Math.min(vi + 1, ch.versions.length - 1)); }}>뒤로 ▶</button>
+            {ch.versions.length > 1 && (
+              <button type="button" className="btn btn-ghost cx-mini"
+                onClick={() => del.ask(`「${v.label || '이름 없는 버전'}」 버전을 삭제할까요?`, () => { setChar(c => ({ versions: removeAt(c.versions, vi) })); setSel(Math.max(vi - 1, 0)); })}>이 버전 삭제</button>
+            )}
+          </div>
+          <label className="cx-chk">
+            <input type="checkbox" checked={!!v.tabs}
+              onChange={e => { const on = e.target.checked; setVer(() => ({ tabs: on ? JSON.parse(JSON.stringify(ch.tabs)) as OcTab[] : undefined })); }} />
+            이 버전만 다른 탭 내용 쓰기 (켜면 지금 탭을 복사해서 시작해요)
+          </label>
+          {v.tabs && (
+            <TabsEditor<OcTab> tabs={v.tabs} withAuto autoLabel="관계 탭"
+              make={() => ({ id: `t-${newId()}`, name: '', sections: [] })}
+              edit={fn => setVer(cur => ({ tabs: fn(cur.tabs ?? []) }))} />
+          )}
+        </div>
+      )}
+      {del.element}
+    </div>
+  );
+}
+
+function CharEditor({ ch, setChar, chars }: { ch: OcChar; setChar: SetChar; chars: OcChar[] }) {
+  const [sub, setSub] = useState<Sub>('basic');
+  const txt = (label: string, value: string | undefined, set: (x: string) => Partial<OcChar>, ph?: string) => (
+    <Fld label={label}><KInput placeholder={ph} value={value ?? ''} onChange={e => { const x = e.target.value; setChar(() => set(x)); }} /></Fld>
+  );
+  const setStats = (fn: (s: OcStat[]) => OcStat[]) => setChar(c => ({ stats: fn(c.stats) }));
+  const hasFaction = !!(ch.faction || ch.badge.title || ch.badge.sub || ch.badge.image);
+
+  return (
+    <div className="ed-body">
+      <EdTabs tabs={SUBS} value={sub} onChange={setSub} />
+
+      {sub === 'basic' && (
+        <>
+          <div className="ed-grid">
+            {txt('이름', ch.name, x => ({ name: x }))}
+            {txt('영문 이름', ch.en, x => ({ en: x }))}
+            {txt('태그', ch.tag, x => ({ tag: x }), '예: No.01 · 주인공')}
+            {txt('한 줄 소개', ch.subtitle, x => ({ subtitle: x }))}
+            <Fld label="짧은 설명" wide>
+              <KTextarea value={ch.desc ?? ''} style={{ minHeight: 64 }} onChange={e => { const x = e.target.value; setChar(() => ({ desc: x })); }} />
+            </Fld>
+          </div>
+          <div className="ed-card">
+            <div className="ed-card-h">
+              <b>진영</b><span>오른쪽 위 표시와, 관계 탭의 「같은 진영」 자동 목록에 쓰여요</span>
+              {hasFaction && (
+                <button type="button" className="btn btn-ghost cx-mini"
+                  onClick={() => setChar(() => ({ faction: '', badge: { image: '', title: '', sub: '' } }))}>진영 지우기</button>
+              )}
+            </div>
+            <div className="ed-grid">
+              {txt('소속 진영', ch.faction, x => ({ faction: x }), '같은 글자끼리 묶여요')}
+              {txt('표시 — 굵은 글자', ch.badge.title, x => ({ badge: { ...ch.badge, title: x } }))}
+              {txt('표시 — 작은 글자', ch.badge.sub, x => ({ badge: { ...ch.badge, sub: x } }))}
+            </div>
+            <ImageField label="진영 로고 / SD" value={ch.badge.image} onChange={x => setChar(c => ({ badge: { ...c.badge, image: x } }))} />
+          </div>
+        </>
+      )}
+
+      {sub === 'look' && (
+        <div className="ed-card">
+          <ImageField label="목록 이미지" value={ch.thumb} onChange={x => setChar(() => ({ thumb: x }))} />
+          <ColorField label="대표색" value={ch.color} onChange={x => setChar(() => ({ color: x }))} />
+          <div className="cx-row">
+            <span className="cx-lb oc-fl">스탠딩 높이</span>
+            <KStep value={ch.standingSize ?? 780} min={300} max={1400} step={20} suffix="px" onChange={x => setChar(() => ({ standingSize: x }))} />
+            <span className="cx-lb">스탠딩이 너무 크거나 작으면 여기서 조절해요</span>
+          </div>
+          <label className="cx-chk">
+            <input type="checkbox" checked={ch.blendWhite} onChange={e => { const v = e.target.checked; setChar(() => ({ blendWhite: v })); }} />
+            스탠딩 이미지의 흰 배경을 없애서 자연스럽게 얹기 (투명 PNG는 영향 없어요)
+          </label>
+        </div>
+      )}
+
+      {sub === 'stats' && (
+        <div className="ed-card">
+          <div className="ed-card-h"><b>능력치 막대</b><span>항목을 모두 지우면 막대가 숨겨져요</span></div>
+          <div className="cx-row">
+            <span className="cx-lb oc-fl">기본 최대치</span>
+            <KStep value={ch.statMax} min={1} max={9999} step={ch.statMax >= 100 ? 10 : 1} onChange={x => setChar(() => ({ statMax: x }))} />
+            <span className="cx-lb">막대가 가득 차는 값 (예: 10단계면 10)</span>
+          </div>
+          {ch.stats.map((s, i) => (
+            <div className="cx-row" key={i}>
+              <KInput placeholder="항목 이름" value={s.name} onChange={e => { const x = e.target.value; setStats(ss => patchAt(ss, i, { name: x })); }} />
+              <span className="cx-lb">값</span>
+              <KStep value={s.value} min={0} max={s.max ?? ch.statMax} step={1} onChange={x => setStats(ss => patchAt(ss, i, { value: x }))} />
+              <span className="cx-lb">최대(0=기본)</span>
+              <KStep value={s.max ?? 0} min={0} max={9999} step={1} onChange={x => setStats(ss => patchAt(ss, i, { max: x > 0 ? x : undefined }))} />
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => setStats(ss => removeAt(ss, i))}>삭제</button>
+            </div>
+          ))}
+          <div><button type="button" className="btn btn-ghost cx-mini"
+            onClick={() => setStats(ss => [...ss, { name: '', value: Math.round(ch.statMax / 2) }])}>＋ 능력치 추가</button></div>
+        </div>
+      )}
+
+      {sub === 'ver' && <VersionEditor ch={ch} setChar={setChar} />}
+
+      {sub === 'tabs' && (
+        <TabsEditor<OcTab> tabs={ch.tabs} withAuto autoLabel="관계 탭 (관계 목록 보여주기)"
+          make={() => ({ id: `t-${newId()}`, name: '', sections: [] })}
+          edit={fn => setChar(c => ({ tabs: fn(c.tabs) }))}
+          extra={() => <RelationsEditor ch={ch} chars={chars} setChar={setChar} />} />
+      )}
+    </div>
+  );
+}
+
+function OcEditor({ doc, edit, onlyId, onDelete, onOpen, onAdd }: {
+  doc: OcDoc; edit: Edit; onlyId?: string; onDelete: (id: string) => void; onOpen: (id: string) => void; onAdd: () => void;
+}) {
+  const del = useConfirmDelete();
+  const setChar = (ci: number): SetChar => fn =>
     edit(d => ({ ...d, chars: d.chars.map((x, k) => (k === ci ? { ...x, ...fn(x) } : x)) }));
 
-  /* 캐릭터 한 명만 고치는 화면 (프로필의 「이 캐릭터 수정」, 「캐릭터 추가」) */
+  /* 캐릭터 한 명만 고치는 화면 */
   if (onlyId) {
     const ci = doc.chars.findIndex(c => c.id === onlyId);
     const c = doc.chars[ci];
     if (!c) return <p className="hint" style={{ textAlign: 'center', padding: '40px 0' }}>캐릭터를 찾을 수 없습니다</p>;
     return (
-      <div className="panel oc-ed">
+      <div className="panel ed">
         <div className="cx-row">
           <Thumb src={thumbOf(c)} />
-          <b className="oc-ed-name">{c.name || '새 캐릭터'}</b>
-          <span className="cx-lb">{c.id}</span>
-          <span style={{ flex: 1 }} />
+          <div className="ed-item-main"><b>{c.name || '새 캐릭터'}</b><small>{c.id}</small></div>
           <button type="button" className="btn btn-ghost cx-mini"
             onClick={() => del.ask(`「${c.name || c.id}」 캐릭터를 삭제할까요?`, () => onDelete(c.id), '이 캐릭터가 들어간 페어의 멤버 연결은 이름만 남게 됩니다.')}>이 캐릭터 삭제</button>
         </div>
-        <CharEditor ch={c} setChar={setChar(ci)} />
-        <p className="hint" style={{ margin: 0 }}>SAVE를 눌러야 저장돼요. 이미지는 올리는 즉시 저장소에 올라가요.</p>
+        <CharEditor key={c.id} ch={c} setChar={setChar(ci)} chars={doc.chars} />
         {del.element}
       </div>
     );
   }
 
+  /* 목록 편집 화면 — 한 줄에 한 명, 내용은 「편집」으로 들어가서 고친다 */
   return (
-    <div className="panel oc-ed">
-      <div className="cx-row">
-        <div className="mini-seg">
-          <button type="button" className={doc.grayscale ? 'on' : ''} onClick={() => edit(d => ({ ...d, grayscale: true }))}>목록: 흑백→컬러</button>
-          <button type="button" className={!doc.grayscale ? 'on' : ''} onClick={() => edit(d => ({ ...d, grayscale: false }))}>목록: 항상 컬러</button>
+    <div className="panel ed">
+      <div className="ed-card">
+        <div className="ed-card-h"><b>목록 모양</b></div>
+        <div className="cx-row">
+          <div className="mini-seg">
+            <button type="button" className={doc.grayscale ? 'on' : ''} onClick={() => edit(d => ({ ...d, grayscale: true }))}>카드: 흑백 → 올리면 컬러</button>
+            <button type="button" className={!doc.grayscale ? 'on' : ''} onClick={() => edit(d => ({ ...d, grayscale: false }))}>카드: 항상 컬러</button>
+          </div>
+          <div className="mini-seg">
+            <button type="button" className={doc.bgStanding ? 'on' : ''} onClick={() => edit(d => ({ ...d, bgStanding: true }))}>프로필 뒤 큰 스탠딩: 켜기</button>
+            <button type="button" className={!doc.bgStanding ? 'on' : ''} onClick={() => edit(d => ({ ...d, bgStanding: false }))}>끄기</button>
+          </div>
+          {doc.bgStanding && (
+            <>
+              <span className="cx-lb">진하기</span>
+              <KStep value={doc.bgOpacity} min={0} max={60} step={2} suffix="%" onChange={x => edit(d => ({ ...d, bgOpacity: x }))} />
+            </>
+          )}
         </div>
-        <div className="mini-seg">
-          <button type="button" className={doc.bgStanding ? 'on' : ''} onClick={() => edit(d => ({ ...d, bgStanding: true }))}>뒤 스탠딩 켜기</button>
-          <button type="button" className={!doc.bgStanding ? 'on' : ''} onClick={() => edit(d => ({ ...d, bgStanding: false }))}>끄기</button>
-        </div>
-        {doc.bgStanding && (
-          <>
-            <span className="cx-lb">진하기</span>
-            <KStep value={doc.bgOpacity} min={0} max={60} step={2} suffix="%" onChange={x => edit(d => ({ ...d, bgOpacity: x }))} />
-          </>
-        )}
       </div>
 
-      {doc.chars.map((c, ci) => (
-        <div className="cx-box" key={c.id}>
-          <div className="cx-row">
+      <div className="ed-card">
+        <div className="ed-card-h"><b>캐릭터 {doc.chars.length}명</b><span>순서는 ▲▼, 내용은 「편집」을 눌러 고쳐요</span></div>
+        {doc.chars.map((c, ci) => (
+          <div className="ed-item" key={c.id}>
             <Thumb src={thumbOf(c)} />
-            <b className="oc-ed-name">{c.name || '(이름 없음)'}</b>
-            <span className="cx-lb">{c.id}</span>
-            <span style={{ flex: 1 }} />
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setOpenId(openId === c.id ? '' : c.id)}>{openId === c.id ? '접기' : '편집'}</button>
+            <div className="ed-item-main"><b>{c.name || '(이름 없음)'}</b><small>{c.tag || '-'} · {c.id}</small></div>
+            <button type="button" className="btn btn-dark cx-mini" onClick={() => onOpen(c.id)}>편집</button>
             <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(d => ({ ...d, chars: move(d.chars, ci, -1) }))}>▲</button>
             <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(d => ({ ...d, chars: move(d.chars, ci, 1) }))}>▼</button>
             <button type="button" className="btn btn-ghost cx-mini"
               onClick={() => del.ask(`「${c.name || c.id}」 캐릭터를 삭제할까요?`, () => edit(d => ({ ...d, chars: removeAt(d.chars, ci) })), '이 캐릭터가 들어간 페어의 멤버 연결은 이름만 남게 됩니다.')}>삭제</button>
           </div>
-          {openId === c.id && <CharEditor ch={c} setChar={setChar(ci)} />}
-        </div>
-      ))}
-      <div><button type="button" className="btn btn-ghost cx-mini"
-        onClick={() => {
-          const id = uniqueId('char', doc.chars.map(x => x.id));
-          setOpenId(id);
-          edit(d => ({ ...d, chars: [...d.chars, blankChar(id, d.chars.length + 1)] }));
-        }}>＋ 캐릭터 추가</button></div>
-
-      <p className="hint" style={{ margin: 0 }}>SAVE를 눌러야 저장돼요. 이미지는 올리는 즉시 저장소에 올라가고, 어디에도 쓰이지 않으면 환경설정의 이미지 정리에서 지울 수 있어요.</p>
+        ))}
+        <div><button type="button" className="btn btn-ghost cx-mini" onClick={onAdd}>＋ 캐릭터 추가</button></div>
+      </div>
       {del.element}
     </div>
   );
@@ -384,7 +490,7 @@ function OcEditor({ doc, edit, onlyId, onDelete }: { doc: OcDoc; edit: Edit; onl
 
 /* ---------- 페이지 ---------- */
 
-type Mode = { kind: 'all' } | { kind: 'one'; id: string } | null;
+type Mode = { kind: 'all' } | { kind: 'one'; id: string; back: 'all' | 'view' } | null;
 
 function OcInner() {
   const { isAdmin } = useAuth();
@@ -401,29 +507,40 @@ function OcInner() {
   const ch = cid ? doc.chars.find(c => c.id === cid) : undefined;
   const clone = () => JSON.parse(JSON.stringify(doc)) as OcDoc;
   const editAll = () => { setDraft(clone()); setMode({ kind: 'all' }); };
-  const editOne = (id: string) => { setDraft(clone()); setMode({ kind: 'one', id }); };
+  const editOne = (id: string) => { setDraft(clone()); setMode({ kind: 'one', id, back: 'view' }); };
   /** 새 캐릭터 — SAVE를 눌러야 실제로 생기고, CANCEL하면 없던 일이 된다 */
-  const addOne = () => {
-    const d = clone();
-    const id = uniqueId('char', d.chars.map(x => x.id));
-    d.chars.push(blankChar(id, d.chars.length + 1));
-    setDraft(d);
-    setMode({ kind: 'one', id });
+  const addChar = (back: 'all' | 'view') => {
+    const base = mode ? draft : clone();
+    const id = uniqueId('char', base.chars.map(x => x.id));
+    setDraft({ ...base, chars: [...base.chars, blankChar(id, base.chars.length + 1)] });
+    setMode({ kind: 'one', id, back });
   };
   const done = () => {
     const m = mode;
     save(draft);
     setMode(null);
     toast('저장되었습니다');
-    if (m && m.kind === 'one') router.push(`/oc?c=${encodeURIComponent(m.id)}`);
+    if (m && m.kind === 'one' && m.back === 'view') router.push(`/oc?c=${encodeURIComponent(m.id)}`);
   };
   const removeOne = (id: string) => {
-    save({ ...draft, chars: draft.chars.filter(c => c.id !== id) });
+    const next = { ...draft, chars: draft.chars.filter(c => c.id !== id) };
+    if (mode && mode.kind === 'one' && mode.back === 'all') { setDraft(next); setMode({ kind: 'all' }); return; }
+    save(next);
     setMode(null);
     toast('삭제되었습니다');
     router.push('/oc');
   };
   const edit: Edit = fn => setDraft(prev => fn(prev));
+  const backToAll = mode && mode.kind === 'one' && mode.back === 'all';
+
+  const actions = mode && (
+    <>
+      {backToAll && <button className="btn btn-ghost" onClick={() => setMode({ kind: 'all' })}>← 목록 편집으로</button>}
+      {mode.kind === 'all' && <button className="btn btn-ghost" onClick={() => setDraft(defaultOc())}>예시로 되돌리기</button>}
+      <button className="btn btn-dark" onClick={done}>SAVE</button>
+      <button className="btn btn-ghost" onClick={() => setMode(null)}>CANCEL</button>
+    </>
+  );
 
   return (
     <section className="page">
@@ -432,17 +549,11 @@ function OcInner() {
         <EditableDesc k="oc-desc" def="Original Characters" />
         {isAdmin && (
           <div className="head-actions">
-            {mode ? (
-              <>
-                {mode.kind === 'all' && <button className="btn btn-ghost" onClick={() => setDraft(defaultOc())}>예시로 되돌리기</button>}
-                <button className="btn btn-dark" onClick={done}>SAVE</button>
-                <button className="btn btn-ghost" onClick={() => setMode(null)}>CANCEL</button>
-              </>
-            ) : ch ? (
+            {mode ? actions : ch ? (
               <button className="btn btn-dark" onClick={() => editOne(ch.id)}>✎ 이 캐릭터 수정</button>
             ) : (
               <>
-                <button className="btn btn-ghost" onClick={addOne}>＋ 캐릭터 추가</button>
+                <button className="btn btn-ghost" onClick={() => addChar('view')}>＋ 캐릭터 추가</button>
                 <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
               </>
             )}
@@ -451,7 +562,17 @@ function OcInner() {
       </div>
 
       {loaded && (mode
-        ? <OcEditor key={mode.kind === 'one' ? mode.id : 'all'} doc={draft} edit={edit} onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne} />
+        ? (
+          <>
+            <OcEditor key={mode.kind === 'one' ? mode.id : 'all'} doc={draft} edit={edit}
+              onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne}
+              onOpen={id => setMode({ kind: 'one', id, back: 'all' })} onAdd={() => addChar('all')} />
+            <div className="ed-bar">
+              <span>{mode.kind === 'one' ? '이 캐릭터를 수정하는 중 — SAVE를 눌러야 저장돼요' : '목록을 편집하는 중 — SAVE를 눌러야 저장돼요'}</span>
+              {actions}
+            </div>
+          </>
+        )
         : ch ? <OcProfile key={ch.id} ch={ch} doc={doc} /> : <OcList doc={doc} />)}
     </section>
   );

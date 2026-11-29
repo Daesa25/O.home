@@ -3,7 +3,7 @@
  * OC · Pair 페이지가 함께 쓰는 부품 — 칸(표·글·이미지) 보기/편집, 이미지 올리기, 색 고르기.
  * 색은 전부 --cx-* 변수를 따른다: 캐릭터 대표색이 있으면 그 색으로, 없으면 사이트 테마 색으로.
  */
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import './shared.css';
 import { useBlobUrl, putBlob } from '@/lib/blobStore';
@@ -105,7 +105,8 @@ export function RelCard({ href, thumb, label, name, sub }: { href?: string; thum
       </span>
     </>
   );
-  return href ? <NavLink className="rel-card" href={href}>{inner}</NavLink> : <div className="rel-card">{inner}</div>;
+  const cls = `rel-card${thumb ? '' : ' is-plain'}`;
+  return href ? <NavLink className={cls} href={href}>{inner}</NavLink> : <div className={cls}>{inner}</div>;
 }
 
 /* ---------- 보기: 칸(표·글·이미지) ---------- */
@@ -157,12 +158,24 @@ export function SectionsView({ sections, onOpen }: {
 
 /* ---------- 편집 부품 ---------- */
 
-/** 이미지 올리기 버튼 — 올린 뒤 참조를 돌려준다 */
+/** 이미지 넣기 — 「올리기」(내 파일) 또는 「주소로 넣기」(다른 곳의 이미지 주소 붙여넣기). 넣은 뒤 참조를 돌려준다 */
 export function Upload({ multiple, onRefs, children }: {
   multiple?: boolean; onRefs: (refs: string[]) => void; children: React.ReactNode;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const toast = useToast();
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [text, setText] = useState('');
+
+  const addUrls = () => {
+    const urls = text.split(/\s+/).map(x => x.trim()).filter(Boolean);
+    if (!urls.length) return;
+    if (urls.some(u => !/^https?:\/\/\S+$/i.test(u))) { toast('주소는 http:// 또는 https:// 로 시작해야 해요'); return; }
+    onRefs(multiple ? urls : [urls[0]]);
+    setText('');
+    setUrlOpen(false);
+  };
+
   return (
     <>
       <input ref={ref} type="file" accept="image/*" multiple={multiple} style={{ display: 'none' }}
@@ -179,6 +192,21 @@ export function Upload({ multiple, onRefs, children }: {
           }
         }} />
       <button type="button" className="btn btn-ghost cx-mini" onClick={() => ref.current?.click()}>{children}</button>
+      <button type="button" className={`btn btn-ghost cx-mini${urlOpen ? ' is-on' : ''}`} onClick={() => setUrlOpen(o => !o)}>주소로 넣기</button>
+      {urlOpen && (
+        <span className="cx-urlbox">
+          {multiple
+            ? <KTextarea placeholder={'이미지 주소(https://...)를 붙여넣어 주세요 — 여러 장은 줄마다 하나씩'} value={text} style={{ minHeight: 56 }}
+              onChange={e => setText(e.target.value)} />
+            : <KInput placeholder="이미지 주소(https://...)를 붙여넣어 주세요" value={text}
+              onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addUrls(); }} />}
+          <span className="cx-row">
+            <button type="button" className="btn btn-dark cx-mini" onClick={addUrls}>넣기</button>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { setUrlOpen(false); setText(''); }}>닫기</button>
+            <span className="cx-lb">다른 사이트의 이미지는 그쪽에서 지우거나 막으면 안 보일 수 있어요. 오래 둘 그림은 「올리기」를 추천해요.</span>
+          </span>
+        </span>
+      )}
     </>
   );
 }
@@ -220,97 +248,142 @@ export function ColorField({ label, value, onChange }: { label: string; value?: 
 
 type Edit<T> = (fn: (v: T) => T) => void;
 
+/** 라벨이 위에 붙는 입력 칸 — .ed-grid(2열) 안에서 쓴다. wide면 두 칸을 다 쓴다 */
+export function Fld({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
+  return <div className={`ed-f${wide ? ' wide' : ''}`}><span className="cx-lb">{label}</span>{children}</div>;
+}
+
+/** 편집 화면 위쪽의 구역 탭 — 한 번에 한 구역만 보여 줘서 스크롤이 짧아진다 */
+export function EdTabs<K extends string>({ tabs, value, onChange }: {
+  tabs: { key: K; label: string }[]; value: K; onChange: (k: K) => void;
+}) {
+  return (
+    <div className="ed-tabs">
+      {tabs.map(t => (
+        <button key={t.key} type="button" className={`ed-tab${t.key === value ? ' on' : ''}`} onClick={() => onChange(t.key)}>{t.label}</button>
+      ))}
+    </div>
+  );
+}
+
 export function SectionsEditor({ sections, edit }: { sections: OwnerSection[]; edit: Edit<OwnerSection[]> }) {
   const del = useConfirmDelete();
+  const [shut, setShut] = useState<string[]>([]);
+  const toggle = (id: string) => setShut(a => (a.includes(id) ? a.filter(x => x !== id) : [...a, id]));
   const setSec = (si: number, fn: (s: OwnerSection) => Partial<OwnerSection>) =>
     edit(ss => ss.map((x, k) => (k === si ? { ...x, ...fn(x) } : x)));
 
   return (
-    <>
-      {sections.map((s, si) => (
-        <div className="cx-box" key={s.id}>
-          <div className="cx-row">
-            <KInput placeholder="제목 (비우면 제목 바가 없어요)" value={s.title}
-              onChange={e => { const v = e.target.value; setSec(si, () => ({ title: v })); }} />
-            <KInput placeholder="영문 (예: PROFILE)" value={s.en ?? ''} style={{ maxWidth: 160 }}
-              onChange={e => { const v = e.target.value; setSec(si, () => ({ en: v })); }} />
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ss => move(ss, si, -1))}>▲</button>
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ss => move(ss, si, 1))}>▼</button>
-            <button type="button" className="btn btn-ghost cx-mini"
-              onClick={() => del.ask(`「${s.title || '이름 없는 칸'}」 칸을 삭제할까요?`, () => edit(ss => removeAt(ss, si)))}>칸 삭제</button>
-          </div>
-
-          <div className="cx-lb">표 (항목 — 내용)</div>
-          {s.rows.map((r, ri) => (
-            <div className="cx-row" key={ri}>
-              <KInput placeholder="항목" value={r[0]} style={{ maxWidth: 160 }}
-                onChange={e => { const v = e.target.value; setSec(si, cur => ({ rows: cur.rows.map((x, k) => (k === ri ? [v, x[1]] : x)) as [string, string][] })); }} />
-              <KInput placeholder="내용" value={r[1]}
-                onChange={e => { const v = e.target.value; setSec(si, cur => ({ rows: cur.rows.map((x, k) => (k === ri ? [x[0], v] : x)) as [string, string][] })); }} />
-              <button type="button" className="btn btn-ghost cx-mini" onClick={() => setSec(si, cur => ({ rows: removeAt(cur.rows, ri) }))}>삭제</button>
+    <div className="ed-secs">
+      {sections.map((s, si) => {
+        const closed = shut.includes(s.id);
+        return (
+          <div className="ed-sec" key={s.id}>
+            <div className="ed-sec-head">
+              <button type="button" className="ed-fold" title={closed ? '펼치기' : '접기'} onClick={() => toggle(s.id)}>{closed ? '▸' : '▾'}</button>
+              <KInput placeholder="칸 제목 (비우면 제목 바가 없어요)" value={s.title}
+                onChange={e => { const v = e.target.value; setSec(si, () => ({ title: v })); }} />
+              <KInput placeholder="영문 (예: PROFILE)" value={s.en ?? ''} style={{ maxWidth: 170 }}
+                onChange={e => { const v = e.target.value; setSec(si, () => ({ en: v })); }} />
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ss => move(ss, si, -1))}>▲</button>
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ss => move(ss, si, 1))}>▼</button>
+              <button type="button" className="btn btn-ghost cx-mini"
+                onClick={() => del.ask(`「${s.title || '이름 없는 칸'}」 칸을 삭제할까요?`, () => edit(ss => removeAt(ss, si)))}>삭제</button>
             </div>
-          ))}
-          <div><button type="button" className="btn btn-ghost cx-mini"
-            onClick={() => setSec(si, cur => ({ rows: [...cur.rows, ['', ''] as [string, string]] }))}>＋ 표에 줄 추가</button></div>
-
-          <div className="cx-lb">글</div>
-          <KTextarea placeholder="글 내용 — 줄바꿈 가능" value={s.text ?? ''} style={{ minHeight: 64 }}
-            onChange={e => { const v = e.target.value; setSec(si, () => ({ text: v })); }} />
-
-          <div className="cx-lb">이미지</div>
-          <div className="cx-row">
-            {s.images.map((im, ii) => (
-              <span className="cx-imgwrap" key={`${im}-${ii}`}>
-                <Thumb src={im} />
-                <button type="button" className="cx-x" title="빼기" onClick={() => setSec(si, cur => ({ images: removeAt(cur.images, ii) }))}>✕</button>
-              </span>
-            ))}
-            <Upload multiple onRefs={r => setSec(si, cur => ({ images: [...cur.images, ...r] }))}>＋ 이미지 추가</Upload>
-            <span className="cx-lb">한 줄에</span>
-            <KStep value={s.columns || 3} min={1} max={6} suffix="장" onChange={v => setSec(si, () => ({ columns: v }))} />
+            {!closed && (
+              <div className="ed-sec-body">
+                <div className="ed-two">
+                  <div className="ed-col">
+                    <span className="cx-lb">표 (항목 — 내용)</span>
+                    {s.rows.map((r, ri) => (
+                      <div className="cx-row" key={ri}>
+                        <KInput placeholder="항목" value={r[0]} style={{ maxWidth: 130 }}
+                          onChange={e => { const v = e.target.value; setSec(si, cur => ({ rows: cur.rows.map((x, k) => (k === ri ? [v, x[1]] : x)) as [string, string][] })); }} />
+                        <KInput placeholder="내용" value={r[1]}
+                          onChange={e => { const v = e.target.value; setSec(si, cur => ({ rows: cur.rows.map((x, k) => (k === ri ? [x[0], v] : x)) as [string, string][] })); }} />
+                        <button type="button" className="btn btn-ghost cx-mini" onClick={() => setSec(si, cur => ({ rows: removeAt(cur.rows, ri) }))}>✕</button>
+                      </div>
+                    ))}
+                    <div><button type="button" className="btn btn-ghost cx-mini"
+                      onClick={() => setSec(si, cur => ({ rows: [...cur.rows, ['', ''] as [string, string]] }))}>＋ 줄 추가</button></div>
+                  </div>
+                  <div className="ed-col">
+                    <span className="cx-lb">글</span>
+                    <KTextarea placeholder="글 내용 — 줄바꿈 가능" value={s.text ?? ''} style={{ minHeight: 96 }}
+                      onChange={e => { const v = e.target.value; setSec(si, () => ({ text: v })); }} />
+                  </div>
+                </div>
+                <div className="ed-col">
+                  <span className="cx-lb">이미지</span>
+                  <div className="cx-row">
+                    {s.images.map((im, ii) => (
+                      <span className="cx-imgwrap" key={`${im}-${ii}`}>
+                        <Thumb src={im} />
+                        <button type="button" className="cx-x" title="빼기" onClick={() => setSec(si, cur => ({ images: removeAt(cur.images, ii) }))}>✕</button>
+                      </span>
+                    ))}
+                    <Upload multiple onRefs={r => setSec(si, cur => ({ images: [...cur.images, ...r] }))}>＋ 이미지 올리기</Upload>
+                    <span className="cx-lb">한 줄에</span>
+                    <KStep value={s.columns || 3} min={1} max={6} suffix="장" onChange={v => setSec(si, () => ({ columns: v }))} />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      ))}
+        );
+      })}
       <div><button type="button" className="btn btn-ghost cx-mini"
         onClick={() => edit(ss => [...ss, { id: `sec-${newId()}`, title: '', en: '', rows: [], text: '', images: [] }])}>＋ 칸 추가</button></div>
       {del.element}
-    </>
+    </div>
   );
 }
 
 export interface TabLike { id: string; name: string; auto?: boolean; sections: OwnerSection[] }
 
-/** 탭 목록 편집 — 탭 이름·순서·삭제 + 각 탭 안의 칸. withAuto면 「관계 자동 목록」 체크가 생긴다 */
-export function TabsEditor<T extends TabLike>({ tabs, edit, make, withAuto }: {
-  tabs: T[]; edit: Edit<T[]>; make: () => T; withAuto?: boolean;
+/** 탭 목록 편집 — 위쪽 칩으로 탭을 고르고, 고른 탭 하나만 아래에 펼쳐 편집한다.
+ *  withAuto면 「관계 탭」 체크가 생기고, 체크된 탭 안에는 extra(관계 편집 등)가 나온다 */
+export function TabsEditor<T extends TabLike>({ tabs, edit, make, withAuto, autoLabel, extra }: {
+  tabs: T[]; edit: Edit<T[]>; make: () => T; withAuto?: boolean; autoLabel?: string; extra?: (t: T) => React.ReactNode;
 }) {
   const del = useConfirmDelete();
-  const setTab = (ti: number, fn: (t: T) => Partial<T>) =>
-    edit(ts => ts.map((x, k) => (k === ti ? { ...x, ...fn(x) } : x)));
+  const [sel, setSel] = useState(0);
+  const ti = Math.min(sel, Math.max(tabs.length - 1, 0));
+  const t: T | undefined = tabs[ti];
+  const setTab = (fn: (t: T) => Partial<T>) => edit(ts => ts.map((x, k) => (k === ti ? { ...x, ...fn(x) } : x)));
+
   return (
-    <>
-      {tabs.map((t, ti) => (
-        <div className="cx-box" key={t.id}>
+    <div className="ed-tabsbox">
+      <div className="ed-chips">
+        {tabs.map((x, i) => (
+          <button key={x.id} type="button" className={`ed-chip${i === ti ? ' on' : ''}`} onClick={() => setSel(i)}>{x.name || '(이름 없음)'}</button>
+        ))}
+        <button type="button" className="ed-chip ed-chip--add" onClick={() => { edit(ts => [...ts, make()]); setSel(tabs.length); }}>＋ 탭 추가</button>
+      </div>
+      {t ? (
+        <div className="ed-card" key={t.id}>
           <div className="cx-row">
             <KInput placeholder="탭 이름 (예: 프로필)" value={t.name}
-              onChange={e => { const v = e.target.value; setTab(ti, () => ({ name: v }) as unknown as Partial<T>); }} />
+              onChange={e => { const v = e.target.value; setTab(() => ({ name: v }) as unknown as Partial<T>); }} />
             {withAuto && (
               <label className="cx-chk">
-                <input type="checkbox" checked={!!t.auto} onChange={e => { const v = e.target.checked; setTab(ti, () => ({ auto: v }) as unknown as Partial<T>); }} />
-                관계 자동 목록
+                <input type="checkbox" checked={!!t.auto} onChange={e => { const v = e.target.checked; setTab(() => ({ auto: v }) as unknown as Partial<T>); }} />
+                {autoLabel ?? '관계 탭'}
               </label>
             )}
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ts => move(ts, ti, -1))}>◀</button>
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ts => move(ts, ti, 1))}>▶</button>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { edit(ts => move(ts, ti, -1)); setSel(Math.max(ti - 1, 0)); }}>◀ 앞으로</button>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { edit(ts => move(ts, ti, 1)); setSel(Math.min(ti + 1, tabs.length - 1)); }}>뒤로 ▶</button>
             <button type="button" className="btn btn-ghost cx-mini"
-              onClick={() => del.ask(`「${t.name || '이름 없는 탭'}」 탭을 삭제할까요?`, () => edit(ts => removeAt(ts, ti)), '탭 안의 내용도 모두 사라집니다.')}>탭 삭제</button>
+              onClick={() => del.ask(`「${t.name || '이름 없는 탭'}」 탭을 삭제할까요?`, () => { edit(ts => removeAt(ts, ti)); setSel(Math.max(ti - 1, 0)); }, '탭 안의 내용도 모두 사라집니다.')}>탭 삭제</button>
           </div>
+          {t.auto && extra && extra(t)}
           <SectionsEditor sections={t.sections}
             edit={fn => edit(ts => ts.map((x, k) => (k === ti ? { ...x, sections: fn(x.sections) } : x)))} />
         </div>
-      ))}
-      <div><button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ts => [...ts, make()])}>＋ 탭 추가</button></div>
+      ) : (
+        <p className="hint" style={{ margin: 0 }}>탭이 없어요. 「＋ 탭 추가」를 눌러 주세요.</p>
+      )}
       {del.element}
-    </>
+    </div>
   );
 }

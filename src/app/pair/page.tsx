@@ -20,7 +20,7 @@ import {
 } from '@/lib/pairStore';
 import { newId } from '@/lib/postStore';
 import {
-  SectionsView, SectionsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Upload,
+  SectionsView, SectionsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Upload, Fld, EdTabs,
   safeHref, themeVars, move, patchAt, removeAt, uniqueId,
 } from '@/components/owner/shared';
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
@@ -71,7 +71,7 @@ function Timeline({ timelines }: { timelines: PairTimeline[] }) {
   if (!line) return <p className="pr-empty">타임라인을 넣어 주세요</p>;
   const evs = line.events;
   const n = evs.length;
-  const GAP = 170, PADL = 60, PADR = 170;
+  const GAP = 170, PADL = 70, PADR = 90;
   const ev: PairEvent | undefined = evs[ei];
   const pad = (x: number) => (x < 10 ? '0' : '') + x;
 
@@ -90,20 +90,21 @@ function Timeline({ timelines }: { timelines: PairTimeline[] }) {
         <div className="tl-track" style={{ width: Math.max(PADL + PADR + Math.max(n - 1, 1) * GAP, 0) }}>
           <span className="tl-axis" />
           {evs.map((e, i) => (
-            <button key={i} type="button" className={`tl-item ${i % 2 ? 'is-down' : 'is-up'}${i === ei ? ' is-active' : ''}`}
+            <div key={i} role="button" tabIndex={0} className={`tl-item ${i % 2 ? 'is-down' : 'is-up'}${i === ei ? ' is-active' : ''}`}
               style={{
                 left: n === 1 ? PADL : `calc(${PADL}px + (100% - ${PADL + PADR}px) * ${i / (n - 1)})`,
                 '--dot': `${({ 1: 12, 2: 20, 3: 30 } as Record<number, number>)[e.size] ?? 16}px`,
                 '--stick': `${34 + ((i * 37) % 46)}px`,
               } as React.CSSProperties}
-              onMouseEnter={() => setEi(i)} onClick={() => setEi(i)}>
+              onMouseEnter={() => setEi(i)} onFocus={() => setEi(i)} onClick={() => setEi(i)}
+              onKeyDown={x => { if (x.key === 'Enter' || x.key === ' ') setEi(i); }}>
               <span className="tl-dot" />
               <span className="tl-stick" />
               <span className="tl-label">
                 <strong>{pad(i + 1)}. {e.title}</strong>
                 {e.date && <span>{e.date}</span>}
               </span>
-            </button>
+            </div>
           ))}
         </div>
       </div>
@@ -316,31 +317,32 @@ function PairProfile({ pair, doc, chars }: { pair: Pair; doc: PairDoc; chars: Oc
 
 type Edit = (fn: (d: PairDoc) => PairDoc) => void;
 type SetPair = (fn: (p: Pair) => Partial<Pair>) => void;
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="cx-row"><span className="cx-lb pr-fl">{label}</span>{children}</div>;
-}
+type PSub = 'basic' | 'members' | 'stand' | 'deco' | 'tabs';
+const PSUBS: { key: PSub; label: string }[] = [
+  { key: 'basic', label: '기본 정보' },
+  { key: 'members', label: '멤버' },
+  { key: 'stand', label: '스탠딩' },
+  { key: 'deco', label: '도장 · 날짜' },
+  { key: 'tabs', label: '탭 (타임라인·로그…)' },
+];
 
 function MembersEditor({ pair, setPair, chars }: { pair: Pair; setPair: SetPair; chars: OcChar[] }) {
   const setMem = (mi: number, fn: (m: PairMember) => Partial<PairMember>) =>
     setPair(p => ({ members: p.members.map((x, k) => (k === mi ? { ...x, ...fn(x) } : x)) }));
   return (
-    <>
-      <p className="hint" style={{ margin: 0 }}>최대 4명. OC에서 만든 캐릭터를 눌러 고르면 이름·이미지가 자동으로 따라오고(OC를 고치면 같이 바뀌어요), 페어 화면에서 누르면 그 프로필로 이동해요. 다른 분의 캐릭터는 「직접 입력」으로 적어 주세요.</p>
+    <div className="ed-card">
+      <div className="ed-card-h"><b>멤버</b><span>최대 4명 — OC에서 만든 캐릭터를 눌러 고르면 이름·이미지가 따라오고, 누르면 그 프로필로 이동해요</span></div>
       {pair.members.map((m, mi) => (
-        <div className="cx-box" key={mi}>
+        <div className="ed-rel" key={mi}>
           <div className="cx-row">
             <b className="pr-ed-n">{mi + 1}</b>
             <div className="pr-pick">
               {chars.map(c => (
-                <button key={c.id} type="button" className={`pr-chip${m.oc === c.id ? ' on' : ''}`}
-                  onClick={() => setMem(mi, () => ({ oc: c.id }))} title={c.id}>
-                  <Thumb src={thumbOf(c)} />
-                  <span>{c.name || c.id}</span>
+                <button key={c.id} type="button" className={`pr-chip${m.oc === c.id ? ' on' : ''}`} onClick={() => setMem(mi, () => ({ oc: c.id }))} title={c.id}>
+                  <Thumb src={thumbOf(c)} /><span>{c.name || c.id}</span>
                 </button>
               ))}
-              <button type="button" className={`pr-chip pr-chip--text${m.oc === undefined ? ' on' : ''}`}
-                onClick={() => setMem(mi, () => ({ oc: undefined }))}>직접 입력</button>
+              <button type="button" className={`pr-chip pr-chip--text${m.oc === undefined ? ' on' : ''}`} onClick={() => setMem(mi, () => ({ oc: undefined }))}>직접 입력</button>
             </div>
             <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ members: move(p.members, mi, -1), portraits: move(padTo(p.portraits, p.members.length), mi, -1) }))}>▲</button>
             <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ members: move(p.members, mi, 1), portraits: move(padTo(p.portraits, p.members.length), mi, 1) }))}>▼</button>
@@ -350,262 +352,322 @@ function MembersEditor({ pair, setPair, chars }: { pair: Pair; setPair: SetPair;
             <p className="hint" style={{ margin: 0 }}>고른 캐릭터({m.oc})가 OC 목록에 없어요(삭제됐을 수 있어요). 위에서 다시 골라 주세요.</p>
           )}
           {m.oc === undefined && (
-            <>
-              <Field label="이름"><KInput value={m.name ?? ''} onChange={e => { const x = e.target.value; setMem(mi, () => ({ name: x })); }} /></Field>
-              <Field label="영문"><KInput value={m.en ?? ''} onChange={e => { const x = e.target.value; setMem(mi, () => ({ en: x })); }} /></Field>
-              <Field label="눌렀을 때 주소"><KInput placeholder="https://... (비우면 이동 없음)" value={m.link ?? ''} onChange={e => { const x = e.target.value; setMem(mi, () => ({ link: x })); }} /></Field>
-              <ImageField label="이미지" value={m.thumb} onChange={x => setMem(mi, () => ({ thumb: x }))} />
-            </>
+            <div className="ed-grid">
+              <Fld label="이름"><KInput value={m.name ?? ''} onChange={e => { const x = e.target.value; setMem(mi, () => ({ name: x })); }} /></Fld>
+              <Fld label="영문"><KInput value={m.en ?? ''} onChange={e => { const x = e.target.value; setMem(mi, () => ({ en: x })); }} /></Fld>
+              <Fld label="눌렀을 때 주소 (비우면 이동 없음)" wide><KInput placeholder="https://..." value={m.link ?? ''} onChange={e => { const x = e.target.value; setMem(mi, () => ({ link: x })); }} /></Fld>
+            </div>
           )}
+          {m.oc === undefined && <ImageField label="이미지" value={m.thumb} onChange={x => setMem(mi, () => ({ thumb: x }))} />}
           <ImageField label="클로즈업" value={pair.portraits[mi]}
-            onChange={x => setPair(p => ({ portraits: Array.from({ length: Math.max(p.portraits.length, mi + 1) }, (_, k) => (k === mi ? x : (p.portraits[k] ?? ''))) }))} />
+            onChange={x => setPair(p => ({ portraits: padTo(p.portraits, Math.max(p.members.length, mi + 1)).map((v, k) => (k === mi ? x : v)) }))} />
         </div>
       ))}
       {pair.members.length < 4 && (
         <div><button type="button" className="btn btn-ghost cx-mini"
           onClick={() => setPair(p => ({ members: [...p.members, { oc: chars[0]?.id ?? '' }] }))}>＋ 멤버 추가</button></div>
       )}
-    </>
+    </div>
   );
 }
 
 function TimelineEditor({ tls, edit }: { tls: PairTimeline[]; edit: (fn: (t: PairTimeline[]) => PairTimeline[]) => void }) {
   const del = useConfirmDelete();
-  const setTl = (li: number, fn: (t: PairTimeline) => Partial<PairTimeline>) =>
-    edit(ts => ts.map((x, k) => (k === li ? { ...x, ...fn(x) } : x)));
-  const setEv = (li: number, ei: number, p: Partial<PairEvent>) =>
-    setTl(li, t => ({ events: patchAt(t.events, ei, p) }));
+  const [sel, setSel] = useState(0);
+  const li = Math.min(sel, Math.max(tls.length - 1, 0));
+  const t: PairTimeline | undefined = tls[li];
+  const setTl = (fn: (t: PairTimeline) => Partial<PairTimeline>) => edit(ts => ts.map((x, k) => (k === li ? { ...x, ...fn(x) } : x)));
+  const setEv = (ei: number, p: Partial<PairEvent>) => setTl(x => ({ events: patchAt(x.events, ei, p) }));
   return (
-    <>
-      {tls.map((t, li) => (
-        <div className="cx-box" key={t.id}>
-          <div className="cx-row">
-            <KInput placeholder="타임라인 이름 (예: 본편, AU)" value={t.name} onChange={e => { const x = e.target.value; setTl(li, () => ({ name: x })); }} />
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ts => move(ts, li, -1))}>▲</button>
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ts => move(ts, li, 1))}>▼</button>
-            <button type="button" className="btn btn-ghost cx-mini"
-              onClick={() => del.ask(`「${t.name || '이름 없는 타임라인'}」을 삭제할까요?`, () => edit(ts => removeAt(ts, li)))}>삭제</button>
+    <div className="ed-body">
+      <div className="ed-chips">
+        {tls.map((x, i) => <button key={x.id} type="button" className={`ed-chip${i === li ? ' on' : ''}`} onClick={() => setSel(i)}>{x.name || '(이름 없음)'}</button>)}
+        <button type="button" className="ed-chip ed-chip--add"
+          onClick={() => { edit(ts => [...ts, { id: `tl-${newId()}`, name: '', events: [] }]); setSel(tls.length); }}>＋ 타임라인 추가</button>
+      </div>
+      {t ? (
+        <div className="ed-card" key={t.id}>
+          <div className="ed-grid">
+            <Fld label="타임라인 이름"><KInput placeholder="예: 본편, AU" value={t.name} onChange={e => { const x = e.target.value; setTl(() => ({ name: x })); }} /></Fld>
+            <Fld label="설명 (선택)"><KInput value={t.desc ?? ''} onChange={e => { const x = e.target.value; setTl(() => ({ desc: x })); }} /></Fld>
           </div>
-          <Field label="설명"><KInput placeholder="(선택)" value={t.desc ?? ''} onChange={e => { const x = e.target.value; setTl(li, () => ({ desc: x })); }} /></Field>
+          <div className="cx-row">
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { edit(ts => move(ts, li, -1)); setSel(Math.max(li - 1, 0)); }}>◀ 앞으로</button>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { edit(ts => move(ts, li, 1)); setSel(Math.min(li + 1, tls.length - 1)); }}>뒤로 ▶</button>
+            <button type="button" className="btn btn-ghost cx-mini"
+              onClick={() => del.ask(`「${t.name || '이름 없는 타임라인'}」을 삭제할까요?`, () => { edit(ts => removeAt(ts, li)); setSel(Math.max(li - 1, 0)); })}>이 타임라인 삭제</button>
+          </div>
+          <span className="cx-lb">사건 목록 — 위에서 아래 순서대로 왼쪽에서 오른쪽으로 놓여요</span>
           {t.events.map((e, ei) => (
             <div className="pr-ev" key={ei}>
               <div className="cx-row">
                 <b className="pr-ed-n">{ei + 1}</b>
-                <KInput placeholder="날짜" value={e.date} style={{ maxWidth: 140 }} onChange={ev => { const x = ev.target.value; setEv(li, ei, { date: x }); }} />
-                <KInput placeholder="사건 제목" value={e.title} onChange={ev => { const x = ev.target.value; setEv(li, ei, { title: x }); }} />
+                <KInput placeholder="날짜" value={e.date} style={{ maxWidth: 140 }} onChange={ev => { const x = ev.target.value; setEv(ei, { date: x }); }} />
+                <KInput placeholder="사건 제목" value={e.title} onChange={ev => { const x = ev.target.value; setEv(ei, { title: x }); }} />
                 <div className="mini-seg">
                   {([1, 2, 3] as const).map(n => (
-                    <button key={n} type="button" className={e.size === n ? 'on' : ''} onClick={() => setEv(li, ei, { size: n })}>{['작게', '보통', '크게'][n - 1]}</button>
+                    <button key={n} type="button" className={e.size === n ? 'on' : ''} onClick={() => setEv(ei, { size: n })}>{['작게', '보통', '크게'][n - 1]}</button>
                   ))}
                 </div>
-                <button type="button" className="btn btn-ghost cx-mini" onClick={() => setTl(li, x => ({ events: move(x.events, ei, -1) }))}>▲</button>
-                <button type="button" className="btn btn-ghost cx-mini" onClick={() => setTl(li, x => ({ events: move(x.events, ei, 1) }))}>▼</button>
-                <button type="button" className="btn btn-ghost cx-mini" onClick={() => setTl(li, x => ({ events: removeAt(x.events, ei) }))}>삭제</button>
+                <button type="button" className="btn btn-ghost cx-mini" onClick={() => setTl(x => ({ events: move(x.events, ei, -1) }))}>▲</button>
+                <button type="button" className="btn btn-ghost cx-mini" onClick={() => setTl(x => ({ events: move(x.events, ei, 1) }))}>▼</button>
+                <button type="button" className="btn btn-ghost cx-mini" onClick={() => setTl(x => ({ events: removeAt(x.events, ei) }))}>✕</button>
               </div>
-              <KInput placeholder="설명 (선택)" value={e.text} onChange={ev => { const x = ev.target.value; setEv(li, ei, { text: x }); }} />
+              <KInput placeholder="설명 (선택)" value={e.text} onChange={ev => { const x = ev.target.value; setEv(ei, { text: x }); }} />
             </div>
           ))}
           <div><button type="button" className="btn btn-ghost cx-mini"
-            onClick={() => setTl(li, x => ({ events: [...x.events, { date: '', title: '', text: '', size: 2 }] }))}>＋ 사건 추가</button></div>
+            onClick={() => setTl(x => ({ events: [...x.events, { date: '', title: '', text: '', size: 2 }] }))}>＋ 사건 추가</button></div>
         </div>
-      ))}
-      <div><button type="button" className="btn btn-ghost cx-mini"
-        onClick={() => edit(ts => [...ts, { id: `tl-${newId()}`, name: '', events: [] }])}>＋ 타임라인 추가</button></div>
-      {del.element}
-    </>
-  );
-}
-
-function LogEditor({ logs, edit }: { logs: PairLog[]; edit: (fn: (l: PairLog[]) => PairLog[]) => void }) {
-  const del = useConfirmDelete();
-  const setLg = (li: number, fn: (l: PairLog) => Partial<PairLog>) =>
-    edit(ls => ls.map((x, k) => (k === li ? { ...x, ...fn(x) } : x)));
-  const txt = (li: number, label: string, value: string, set: (x: string) => Partial<PairLog>, ph?: string) => (
-    <Field label={label}><KInput placeholder={ph} value={value} onChange={e => { const x = e.target.value; setLg(li, () => set(x)); }} /></Field>
-  );
-  return (
-    <>
-      {logs.map((l, li) => (
-        <div className="cx-box" key={l.id}>
-          <div className="cx-row">
-            <KInput placeholder="로그 제목 (시나리오 이름)" value={l.title} onChange={e => { const x = e.target.value; setLg(li, () => ({ title: x })); }} />
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ls => move(ls, li, -1))}>▲</button>
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(ls => move(ls, li, 1))}>▼</button>
-            <button type="button" className="btn btn-ghost cx-mini"
-              onClick={() => del.ask(`「${l.title || '이름 없는 로그'}」를 삭제할까요?`, () => edit(ls => removeAt(ls, li)))}>삭제</button>
-          </div>
-          {txt(li, '날짜', l.date, x => ({ date: x }))}
-          {txt(li, '룰/시스템', l.system, x => ({ system: x }), '예: CoC 7th')}
-          {txt(li, 'GM', l.gm, x => ({ gm: x }))}
-          {txt(li, '참가자', l.players, x => ({ players: x }))}
-          {txt(li, '한 줄 소개', l.desc, x => ({ desc: x }))}
-          {txt(li, '원본 주소', l.link, x => ({ link: x }), 'https://... (선택)')}
-          <div className="cx-lb">로그 본문 — 「이름: 대사」는 말풍선, 「# 제목」은 장면 구분선, 「&gt; 내용」은 시스템(판정·주사위), 그 외 줄은 지문</div>
-          <KTextarea value={l.raw} style={{ minHeight: 180 }} onChange={e => { const x = e.target.value; setLg(li, () => ({ raw: x })); }} />
-          <div className="cx-lb">말하는 사람 (프로필 이미지·좌우 위치) — 이름은 본문의 「이름:」과 똑같이 적어요</div>
-          {l.speakers.map((s, si) => (
-            <div className="cx-row" key={si}>
-              <KInput placeholder="이름" value={s.name} onChange={e => { const x = e.target.value; setLg(li, c => ({ speakers: patchAt(c.speakers, si, { name: x }) })); }} />
-              <Thumb src={s.image} />
-              <Upload onRefs={r => setLg(li, c => ({ speakers: patchAt(c.speakers, si, { image: r[0] }) }))}>이미지</Upload>
-              <div className="mini-seg">
-                <button type="button" className={s.side !== 'right' ? 'on' : ''} onClick={() => setLg(li, c => ({ speakers: patchAt(c.speakers, si, { side: 'left' as const }) }))}>왼쪽</button>
-                <button type="button" className={s.side === 'right' ? 'on' : ''} onClick={() => setLg(li, c => ({ speakers: patchAt(c.speakers, si, { side: 'right' as const }) }))}>오른쪽</button>
-              </div>
-              <button type="button" className="btn btn-ghost cx-mini" onClick={() => setLg(li, c => ({ speakers: removeAt(c.speakers, si) }))}>삭제</button>
-            </div>
-          ))}
-          <div><button type="button" className="btn btn-ghost cx-mini"
-            onClick={() => setLg(li, c => ({ speakers: [...c.speakers, { name: '', image: '', side: 'left' as const }] }))}>＋ 말하는 사람 추가</button></div>
-        </div>
-      ))}
-      <div><button type="button" className="btn btn-ghost cx-mini"
-        onClick={() => edit(ls => [...ls, { id: `lg-${newId()}`, title: '', date: '', system: '', gm: '', players: '', desc: '', link: '', raw: '', speakers: [] }])}>＋ 로그 추가</button></div>
-      {del.element}
-    </>
-  );
-}
-
-const KIND_LABEL: Record<PairTabKind, string> = { sections: '칸(표·글·이미지)', timeline: '타임라인', logs: '로그' };
-
-function PairEditor1({ pair, setPair, chars }: { pair: Pair; setPair: SetPair; chars: OcChar[] }) {
-  const del = useConfirmDelete();
-  const txt = (label: string, value: string | undefined, set: (x: string) => Partial<Pair>, ph?: string) => (
-    <Field label={label}><KInput placeholder={ph} value={value ?? ''} onChange={e => { const x = e.target.value; setPair(() => set(x)); }} /></Field>
-  );
-  const setStand = (i: number, fn: (s: PairStanding) => Partial<PairStanding>) =>
-    setPair(p => ({ standings: p.standings.map((x, k) => (k === i ? { ...x, ...fn(x) } : x)) }));
-  const setTab = (ti: number, fn: (t: PairTab) => Partial<PairTab>) =>
-    setPair(p => ({ tabs: p.tabs.map((x, k) => (k === ti ? { ...x, ...fn(x) } : x)) }));
-
-  return (
-    <div className="pr-ed-pair">
-      <p className="hint" style={{ margin: 0 }}>고유 이름: <b>{pair.id}</b> — 주소와 OC 관계 목록에 쓰여서 바꿀 수 없어요.</p>
-      {txt('이름', pair.name, x => ({ name: x }))}
-      {txt('영문 이름', pair.en, x => ({ en: x }), '목록 카드와 배경 글씨에 쓰여요')}
-      {txt('관계', pair.relation, x => ({ relation: x }), '예: 연인, 소꿉친구')}
-      <Field label="한 줄 소개"><KTextarea value={pair.desc ?? ''} style={{ minHeight: 52 }} onChange={e => { const x = e.target.value; setPair(() => ({ desc: x })); }} /></Field>
-      <ImageField label="목록 이미지" value={pair.thumb} onChange={x => setPair(() => ({ thumb: x }))} />
-      <ColorField label="대표색" value={pair.color} onChange={x => setPair(() => ({ color: x }))} />
-      {txt('배경 글씨', pair.script, x => ({ script: x }), '비우면 영문 이름')}
-
-      <h5 className="oc-ed-h">멤버 <small>양쪽 클로즈업에 나와요</small></h5>
-      <MembersEditor pair={pair} setPair={setPair} chars={chars} />
-
-      <h5 className="oc-ed-h">스탠딩 <small>도장을 누르면 다음 버전으로 바뀌어요</small></h5>
-      <div className="cx-row">
-        <span className="cx-lb pr-fl">기본 높이</span>
-        <KStep value={pair.standingSize ?? 800} min={300} max={1400} step={20} suffix="px" onChange={x => setPair(() => ({ standingSize: x }))} />
-      </div>
-      {pair.standings.map((s, i) => (
-        <div className="cx-box" key={s.id}>
-          <div className="cx-row">
-            <KInput placeholder="버전 이름 (예: 기본, AU)" value={s.label} onChange={e => { const x = e.target.value; setStand(i, () => ({ label: x })); }} />
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ standings: move(p.standings, i, -1) }))}>▲</button>
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ standings: move(p.standings, i, 1) }))}>▼</button>
-            {pair.standings.length > 1 && <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ standings: removeAt(p.standings, i) }))}>삭제</button>}
-          </div>
-          <ImageField label="스탠딩" value={s.image} onChange={x => setStand(i, () => ({ image: x }))} />
-          <Field label="배경 글씨"><KInput placeholder="비우면 기본" value={s.script ?? ''} onChange={e => { const x = e.target.value; setStand(i, () => ({ script: x })); }} /></Field>
-          <ColorField label="대표색(이 버전만)" value={s.color} onChange={x => setStand(i, () => ({ color: x }))} />
-        </div>
-      ))}
-      <div><button type="button" className="btn btn-ghost cx-mini"
-        onClick={() => setPair(p => ({ standings: [...p.standings, { id: `${p.id}-st${newId()}`, label: '', image: '' }] }))}>＋ 스탠딩 버전 추가</button></div>
-
-      <h5 className="oc-ed-h">도장 · 날짜 <small>커버 장식 — 비우면 숨겨져요</small></h5>
-      {txt('도장 제목', pair.stamp.title, x => ({ stamp: { ...pair.stamp, title: x } }))}
-      <Field label="도장 글">
-        <KTextarea value={pair.stamp.text ?? ''} style={{ minHeight: 52 }} onChange={e => { const x = e.target.value; setPair(p => ({ stamp: { ...p.stamp, text: x } })); }} />
-      </Field>
-      {txt('큰 숫자', pair.date.big, x => ({ date: { ...pair.date, big: x } }), '예: 01')}
-      {txt('필기체', pair.date.sub, x => ({ date: { ...pair.date, sub: x } }), '예: January')}
-      {txt('작은 글씨', pair.date.small, x => ({ date: { ...pair.date, small: x } }), '예: 2026.01')}
-
-      <h5 className="oc-ed-h">탭 <small>커버 아래 버튼 — 누르면 오른쪽에 내용 칸이 열려요</small></h5>
-      {pair.tabs.map((t, ti) => (
-        <div className="cx-box" key={t.id}>
-          <div className="cx-row">
-            <KInput placeholder="탭 이름" value={t.name} onChange={e => { const x = e.target.value; setTab(ti, () => ({ name: x })); }} />
-            <div className="mini-seg">
-              {(['sections', 'timeline', 'logs'] as const).map(k => (
-                <button key={k} type="button" className={t.kind === k ? 'on' : ''} onClick={() => setTab(ti, () => ({ kind: k }))}>{KIND_LABEL[k]}</button>
-              ))}
-            </div>
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ tabs: move(p.tabs, ti, -1) }))}>◀</button>
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ tabs: move(p.tabs, ti, 1) }))}>▶</button>
-            <button type="button" className="btn btn-ghost cx-mini"
-              onClick={() => del.ask(`「${t.name || '이름 없는 탭'}」 탭을 삭제할까요?`, () => setPair(p => ({ tabs: removeAt(p.tabs, ti) })), '탭 안의 내용도 모두 사라집니다.')}>탭 삭제</button>
-          </div>
-          {t.kind === 'sections' && <SectionsEditor sections={t.sections} edit={fn => setTab(ti, c => ({ sections: fn(c.sections) }))} />}
-          {t.kind === 'timeline' && <TimelineEditor tls={t.timelines} edit={fn => setTab(ti, c => ({ timelines: fn(c.timelines) }))} />}
-          {t.kind === 'logs' && <LogEditor logs={t.logs} edit={fn => setTab(ti, c => ({ logs: fn(c.logs) }))} />}
-        </div>
-      ))}
-      <div><button type="button" className="btn btn-ghost cx-mini"
-        onClick={() => setPair(p => ({ tabs: [...p.tabs, { id: `${p.id}-t${newId()}`, name: '', kind: 'sections' as const, sections: [], timelines: [], logs: [] }] }))}>＋ 탭 추가</button></div>
+      ) : <p className="hint" style={{ margin: 0 }}>타임라인이 없어요. 「＋ 타임라인 추가」를 눌러 주세요.</p>}
       {del.element}
     </div>
   );
 }
 
-function PairEditor({ doc, edit, chars, onlyId, onDelete }: { doc: PairDoc; edit: Edit; chars: OcChar[]; onlyId?: string; onDelete: (id: string) => void }) {
+function LogEditor({ logs, edit }: { logs: PairLog[]; edit: (fn: (l: PairLog[]) => PairLog[]) => void }) {
   const del = useConfirmDelete();
-  const [openId, setOpenId] = useState<string>(doc.pairs[0]?.id ?? '');
+  const [sel, setSel] = useState(0);
+  const li = Math.min(sel, Math.max(logs.length - 1, 0));
+  const l: PairLog | undefined = logs[li];
+  const setLg = (fn: (l: PairLog) => Partial<PairLog>) => edit(ls => ls.map((x, k) => (k === li ? { ...x, ...fn(x) } : x)));
+  const txt = (label: string, value: string, set: (x: string) => Partial<PairLog>, ph?: string, wide?: boolean) => (
+    <Fld label={label} wide={wide}><KInput placeholder={ph} value={value} onChange={e => { const x = e.target.value; setLg(() => set(x)); }} /></Fld>
+  );
+  return (
+    <div className="ed-body">
+      <div className="ed-chips">
+        {logs.map((x, i) => <button key={x.id} type="button" className={`ed-chip${i === li ? ' on' : ''}`} onClick={() => setSel(i)}>{x.title || '(제목 없음)'}</button>)}
+        <button type="button" className="ed-chip ed-chip--add"
+          onClick={() => { edit(ls => [...ls, { id: `lg-${newId()}`, title: '', date: '', system: '', gm: '', players: '', desc: '', link: '', raw: '', speakers: [] }]); setSel(logs.length); }}>＋ 로그 추가</button>
+      </div>
+      {l ? (
+        <div className="ed-card" key={l.id}>
+          <div className="ed-grid">
+            {txt('로그 제목 (시나리오 이름)', l.title, x => ({ title: x }))}
+            {txt('날짜', l.date, x => ({ date: x }))}
+            {txt('룰 / 시스템', l.system, x => ({ system: x }), '예: CoC 7th')}
+            {txt('GM', l.gm, x => ({ gm: x }))}
+            {txt('참가자', l.players, x => ({ players: x }), undefined, true)}
+            {txt('한 줄 소개', l.desc, x => ({ desc: x }), undefined, true)}
+            {txt('원본 주소 (선택)', l.link, x => ({ link: x }), 'https://...', true)}
+          </div>
+          <Fld label="로그 본문 — 「이름: 대사」는 말풍선, 「# 제목」은 장면 구분선, 「> 내용」은 시스템(판정·주사위), 그 외 줄은 지문">
+            <KTextarea value={l.raw} style={{ minHeight: 200 }} onChange={e => { const x = e.target.value; setLg(() => ({ raw: x })); }} />
+          </Fld>
+          <span className="cx-lb">말하는 사람 — 프로필 이미지와 좌우 위치 (이름은 본문의 「이름:」과 똑같이 적어요)</span>
+          {l.speakers.map((s, si) => (
+            <div className="cx-row" key={si}>
+              <KInput placeholder="이름" value={s.name} onChange={e => { const x = e.target.value; setLg(c => ({ speakers: patchAt(c.speakers, si, { name: x }) })); }} />
+              <Thumb src={s.image} />
+              <Upload onRefs={r => setLg(c => ({ speakers: patchAt(c.speakers, si, { image: r[0] }) }))}>이미지 올리기</Upload>
+              <div className="mini-seg">
+                <button type="button" className={s.side !== 'right' ? 'on' : ''} onClick={() => setLg(c => ({ speakers: patchAt(c.speakers, si, { side: 'left' as const }) }))}>왼쪽</button>
+                <button type="button" className={s.side === 'right' ? 'on' : ''} onClick={() => setLg(c => ({ speakers: patchAt(c.speakers, si, { side: 'right' as const }) }))}>오른쪽</button>
+              </div>
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => setLg(c => ({ speakers: removeAt(c.speakers, si) }))}>✕</button>
+            </div>
+          ))}
+          <div className="cx-row">
+            <button type="button" className="btn btn-ghost cx-mini"
+              onClick={() => setLg(c => ({ speakers: [...c.speakers, { name: '', image: '', side: 'left' as const }] }))}>＋ 말하는 사람 추가</button>
+            <span style={{ flex: 1 }} />
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { edit(ls => move(ls, li, -1)); setSel(Math.max(li - 1, 0)); }}>◀ 앞으로</button>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { edit(ls => move(ls, li, 1)); setSel(Math.min(li + 1, logs.length - 1)); }}>뒤로 ▶</button>
+            <button type="button" className="btn btn-ghost cx-mini"
+              onClick={() => del.ask(`「${l.title || '이름 없는 로그'}」를 삭제할까요?`, () => { edit(ls => removeAt(ls, li)); setSel(Math.max(li - 1, 0)); })}>이 로그 삭제</button>
+          </div>
+        </div>
+      ) : <p className="hint" style={{ margin: 0 }}>로그가 없어요. 「＋ 로그 추가」를 눌러 주세요.</p>}
+      {del.element}
+    </div>
+  );
+}
+
+const KIND_LABEL: Record<PairTabKind, string> = { sections: '칸(표·글·이미지)', timeline: '타임라인', logs: '로그' };
+
+function PairTabsEditor({ pair, setPair }: { pair: Pair; setPair: SetPair }) {
+  const del = useConfirmDelete();
+  const [sel, setSel] = useState(0);
+  const ti = Math.min(sel, Math.max(pair.tabs.length - 1, 0));
+  const t: PairTab | undefined = pair.tabs[ti];
+  const setTab = (fn: (t: PairTab) => Partial<PairTab>) =>
+    setPair(p => ({ tabs: p.tabs.map((x, k) => (k === ti ? { ...x, ...fn(x) } : x)) }));
+  return (
+    <div className="ed-tabsbox">
+      <div className="ed-chips">
+        {pair.tabs.map((x, i) => <button key={x.id} type="button" className={`ed-chip${i === ti ? ' on' : ''}`} onClick={() => setSel(i)}>{x.name || '(이름 없음)'}</button>)}
+        <button type="button" className="ed-chip ed-chip--add"
+          onClick={() => { setPair(p => ({ tabs: [...p.tabs, { id: `${p.id}-t${newId()}`, name: '', kind: 'sections' as const, sections: [], timelines: [], logs: [] }] })); setSel(pair.tabs.length); }}>＋ 탭 추가</button>
+      </div>
+      {t ? (
+        <div className="ed-card" key={t.id}>
+          <div className="cx-row">
+            <KInput placeholder="탭 이름" value={t.name} onChange={e => { const x = e.target.value; setTab(() => ({ name: x })); }} />
+            <div className="mini-seg">
+              {(['sections', 'timeline', 'logs'] as const).map(k => (
+                <button key={k} type="button" className={t.kind === k ? 'on' : ''} onClick={() => setTab(() => ({ kind: k }))}>{KIND_LABEL[k]}</button>
+              ))}
+            </div>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { setPair(p => ({ tabs: move(p.tabs, ti, -1) })); setSel(Math.max(ti - 1, 0)); }}>◀ 앞으로</button>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { setPair(p => ({ tabs: move(p.tabs, ti, 1) })); setSel(Math.min(ti + 1, pair.tabs.length - 1)); }}>뒤로 ▶</button>
+            <button type="button" className="btn btn-ghost cx-mini"
+              onClick={() => del.ask(`「${t.name || '이름 없는 탭'}」 탭을 삭제할까요?`, () => { setPair(p => ({ tabs: removeAt(p.tabs, ti) })); setSel(Math.max(ti - 1, 0)); }, '탭 안의 내용도 모두 사라집니다.')}>탭 삭제</button>
+          </div>
+          {t.kind === 'sections' && <SectionsEditor sections={t.sections} edit={fn => setTab(c => ({ sections: fn(c.sections) }))} />}
+          {t.kind === 'timeline' && <TimelineEditor tls={t.timelines} edit={fn => setTab(c => ({ timelines: fn(c.timelines) }))} />}
+          {t.kind === 'logs' && <LogEditor logs={t.logs} edit={fn => setTab(c => ({ logs: fn(c.logs) }))} />}
+        </div>
+      ) : <p className="hint" style={{ margin: 0 }}>탭이 없어요. 「＋ 탭 추가」를 눌러 주세요.</p>}
+      {del.element}
+    </div>
+  );
+}
+
+function StandingsEditor({ pair, setPair }: { pair: Pair; setPair: SetPair }) {
+  const [sel, setSel] = useState(0);
+  const si = Math.min(sel, pair.standings.length - 1);
+  const s = pair.standings[si];
+  const setStand = (fn: (s: PairStanding) => Partial<PairStanding>) =>
+    setPair(p => ({ standings: p.standings.map((x, k) => (k === si ? { ...x, ...fn(x) } : x)) }));
+  return (
+    <div className="ed-body">
+      <div className="cx-row">
+        <span className="cx-lb oc-fl">기본 높이</span>
+        <KStep value={pair.standingSize ?? 800} min={300} max={1400} step={20} suffix="px" onChange={x => setPair(() => ({ standingSize: x }))} />
+        <span className="cx-lb">버전이 2개 이상이면 커버의 도장을 눌러 스탠딩을 바꿔 볼 수 있어요</span>
+      </div>
+      <div className="ed-chips">
+        {pair.standings.map((x, i) => <button key={x.id} type="button" className={`ed-chip${i === si ? ' on' : ''}`} onClick={() => setSel(i)}>{x.label || '(이름 없음)'}</button>)}
+        <button type="button" className="ed-chip ed-chip--add"
+          onClick={() => { setPair(p => ({ standings: [...p.standings, { id: `${p.id}-st${newId()}`, label: '', image: '' }] })); setSel(pair.standings.length); }}>＋ 버전 추가</button>
+      </div>
+      {s && (
+        <div className="ed-card" key={s.id}>
+          <div className="ed-grid">
+            <Fld label="버전 이름"><KInput placeholder="예: 기본, AU" value={s.label} onChange={e => { const x = e.target.value; setStand(() => ({ label: x })); }} /></Fld>
+            <Fld label="배경 글씨 (비우면 기본)"><KInput value={s.script ?? ''} onChange={e => { const x = e.target.value; setStand(() => ({ script: x })); }} /></Fld>
+          </div>
+          <ImageField label="스탠딩" value={s.image} onChange={x => setStand(() => ({ image: x }))} />
+          <ColorField label="대표색(이 버전만)" value={s.color} onChange={x => setStand(() => ({ color: x }))} />
+          <div className="cx-row">
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { setPair(p => ({ standings: move(p.standings, si, -1) })); setSel(Math.max(si - 1, 0)); }}>◀ 앞으로</button>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => { setPair(p => ({ standings: move(p.standings, si, 1) })); setSel(Math.min(si + 1, pair.standings.length - 1)); }}>뒤로 ▶</button>
+            {pair.standings.length > 1 && (
+              <button type="button" className="btn btn-ghost cx-mini"
+                onClick={() => { setPair(p => ({ standings: removeAt(p.standings, si) })); setSel(Math.max(si - 1, 0)); }}>이 버전 삭제</button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PairEditor1({ pair, setPair, chars }: { pair: Pair; setPair: SetPair; chars: OcChar[] }) {
+  const [sub, setSub] = useState<PSub>('basic');
+  const txt = (label: string, value: string | undefined, set: (x: string) => Partial<Pair>, ph?: string) => (
+    <Fld label={label}><KInput placeholder={ph} value={value ?? ''} onChange={e => { const x = e.target.value; setPair(() => set(x)); }} /></Fld>
+  );
+  return (
+    <div className="ed-body">
+      <EdTabs tabs={PSUBS} value={sub} onChange={setSub} />
+
+      {sub === 'basic' && (
+        <>
+          <div className="ed-grid">
+            {txt('이름', pair.name, x => ({ name: x }))}
+            {txt('영문 이름', pair.en, x => ({ en: x }), '목록 카드와 배경 글씨에 쓰여요')}
+            {txt('관계', pair.relation, x => ({ relation: x }), '예: 연인, 소꿉친구')}
+            {txt('배경 글씨', pair.script, x => ({ script: x }), '비우면 영문 이름')}
+            <Fld label="한 줄 소개" wide>
+              <KTextarea value={pair.desc ?? ''} style={{ minHeight: 56 }} onChange={e => { const x = e.target.value; setPair(() => ({ desc: x })); }} />
+            </Fld>
+          </div>
+          <div className="ed-card">
+            <ImageField label="목록 이미지" value={pair.thumb} onChange={x => setPair(() => ({ thumb: x }))} />
+            <ColorField label="대표색" value={pair.color} onChange={x => setPair(() => ({ color: x }))} />
+          </div>
+        </>
+      )}
+
+      {sub === 'members' && <MembersEditor pair={pair} setPair={setPair} chars={chars} />}
+      {sub === 'stand' && <StandingsEditor pair={pair} setPair={setPair} />}
+
+      {sub === 'deco' && (
+        <div className="ed-card">
+          <div className="ed-card-h"><b>동그란 도장 · 오른쪽 아래 날짜</b><span>커버 장식 — 비우면 숨겨져요</span></div>
+          <div className="ed-grid">
+            {txt('도장 제목', pair.stamp.title, x => ({ stamp: { ...pair.stamp, title: x } }))}
+            {txt('큰 숫자', pair.date.big, x => ({ date: { ...pair.date, big: x } }), '예: 01')}
+            <Fld label="도장 글 (줄바꿈 가능)">
+              <KTextarea value={pair.stamp.text ?? ''} style={{ minHeight: 56 }} onChange={e => { const x = e.target.value; setPair(p => ({ stamp: { ...p.stamp, text: x } })); }} />
+            </Fld>
+            <div className="ed-grid" style={{ gap: 12 }}>
+              {txt('필기체', pair.date.sub, x => ({ date: { ...pair.date, sub: x } }), '예: January')}
+              {txt('작은 글씨', pair.date.small, x => ({ date: { ...pair.date, small: x } }), '예: 2026.01')}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {sub === 'tabs' && <PairTabsEditor pair={pair} setPair={setPair} />}
+    </div>
+  );
+}
+
+function PairEditor({ doc, edit, chars, onlyId, onDelete, onOpen, onAdd }: {
+  doc: PairDoc; edit: Edit; chars: OcChar[]; onlyId?: string; onDelete: (id: string) => void; onOpen: (id: string) => void; onAdd: () => void;
+}) {
+  const del = useConfirmDelete();
   const setPair = (pi: number): SetPair => fn =>
     edit(d => ({ ...d, pairs: d.pairs.map((x, k) => (k === pi ? { ...x, ...fn(x) } : x)) }));
 
-  /* 페어 한 개만 고치는 화면 (「이 페어 수정」, 「페어 추가」) */
+  /* 페어 한 개만 고치는 화면 */
   if (onlyId) {
     const pi = doc.pairs.findIndex(x => x.id === onlyId);
     const p = doc.pairs[pi];
     if (!p) return <p className="hint" style={{ textAlign: 'center', padding: '40px 0' }}>페어를 찾을 수 없습니다</p>;
     return (
-      <div className="panel oc-ed">
+      <div className="panel ed">
         <div className="cx-row">
           <Thumb src={p.thumb} />
-          <b className="oc-ed-name">{p.name || '새 페어'}</b>
-          <span className="cx-lb">{p.id}</span>
-          <span style={{ flex: 1 }} />
+          <div className="ed-item-main"><b>{p.name || '새 페어'}</b><small>{p.id}</small></div>
           <button type="button" className="btn btn-ghost cx-mini"
             onClick={() => del.ask(`「${p.name || p.id}」 페어를 삭제할까요?`, () => onDelete(p.id))}>이 페어 삭제</button>
         </div>
-        <PairEditor1 pair={p} setPair={setPair(pi)} chars={chars} />
-        <p className="hint" style={{ margin: 0 }}>SAVE를 눌러야 저장돼요. 이미지는 올리는 즉시 저장소에 올라가요.</p>
+        <PairEditor1 key={p.id} pair={p} setPair={setPair(pi)} chars={chars} />
         {del.element}
       </div>
     );
   }
 
+  /* 목록 편집 화면 */
   return (
-    <div className="panel oc-ed">
-      <div className="cx-row">
-        <span className="cx-lb pr-fl">첫 탭 이름</span>
-        <KInput placeholder="Cover" value={doc.coverTab} style={{ maxWidth: 200 }} onChange={e => { const x = e.target.value; edit(d => ({ ...d, coverTab: x })); }} />
+    <div className="panel ed">
+      <div className="ed-card">
+        <div className="ed-card-h"><b>목록 · 커버 설정</b></div>
+        <div className="ed-grid">
+          <Fld label="커버 탭 이름 (아래 탭 버튼 맨 앞)">
+            <KInput placeholder="Cover" value={doc.coverTab} onChange={e => { const x = e.target.value; edit(d => ({ ...d, coverTab: x })); }} />
+          </Fld>
+        </div>
       </div>
-      {doc.pairs.map((p, pi) => (
-        <div className="cx-box" key={p.id}>
-          <div className="cx-row">
+      <div className="ed-card">
+        <div className="ed-card-h"><b>페어 {doc.pairs.length}개</b><span>순서는 ▲▼, 내용은 「편집」을 눌러 고쳐요</span></div>
+        {doc.pairs.map((p, pi) => (
+          <div className="ed-item" key={p.id}>
             <Thumb src={p.thumb} />
-            <b className="oc-ed-name">{p.name || '(이름 없음)'}</b>
-            <span className="cx-lb">{p.id}</span>
-            <span style={{ flex: 1 }} />
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setOpenId(openId === p.id ? '' : p.id)}>{openId === p.id ? '접기' : '편집'}</button>
+            <div className="ed-item-main"><b>{p.name || '(이름 없음)'}</b><small>{p.relation || '-'} · {p.id}</small></div>
+            <button type="button" className="btn btn-dark cx-mini" onClick={() => onOpen(p.id)}>편집</button>
             <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(d => ({ ...d, pairs: move(d.pairs, pi, -1) }))}>▲</button>
             <button type="button" className="btn btn-ghost cx-mini" onClick={() => edit(d => ({ ...d, pairs: move(d.pairs, pi, 1) }))}>▼</button>
             <button type="button" className="btn btn-ghost cx-mini"
               onClick={() => del.ask(`「${p.name || p.id}」 페어를 삭제할까요?`, () => edit(d => ({ ...d, pairs: removeAt(d.pairs, pi) })))}>삭제</button>
           </div>
-          {openId === p.id && <PairEditor1 pair={p} setPair={setPair(pi)} chars={chars} />}
-        </div>
-      ))}
-      <div><button type="button" className="btn btn-ghost cx-mini"
-        onClick={() => {
-          const id = uniqueId('pair', doc.pairs.map(x => x.id));
-          setOpenId(id);
-          edit(d => ({ ...d, pairs: [...d.pairs, blankPair(id)] }));
-        }}>＋ 페어 추가</button></div>
-      <p className="hint" style={{ margin: 0 }}>SAVE를 눌러야 저장돼요. 이미지는 올리는 즉시 저장소에 올라가고, 어디에도 쓰이지 않으면 환경설정의 이미지 정리에서 지울 수 있어요.</p>
+        ))}
+        <div><button type="button" className="btn btn-ghost cx-mini" onClick={onAdd}>＋ 페어 추가</button></div>
+      </div>
       {del.element}
     </div>
   );
@@ -613,7 +675,7 @@ function PairEditor({ doc, edit, chars, onlyId, onDelete }: { doc: PairDoc; edit
 
 /* ---------- 페이지 ---------- */
 
-type Mode = { kind: 'all' } | { kind: 'one'; id: string } | null;
+type Mode = { kind: 'all' } | { kind: 'one'; id: string; back: 'all' | 'view' } | null;
 
 function PairInner() {
   const { isAdmin } = useAuth();
@@ -631,29 +693,40 @@ function PairInner() {
   const pair = pid ? doc.pairs.find(p => p.id === pid) : undefined;
   const clone = () => JSON.parse(JSON.stringify(doc)) as PairDoc;
   const editAll = () => { setDraft(clone()); setMode({ kind: 'all' }); };
-  const editOne = (id: string) => { setDraft(clone()); setMode({ kind: 'one', id }); };
+  const editOne = (id: string) => { setDraft(clone()); setMode({ kind: 'one', id, back: 'view' }); };
   /** 새 페어 — SAVE를 눌러야 실제로 생기고, CANCEL하면 없던 일이 된다 */
-  const addOne = () => {
-    const d = clone();
-    const id = uniqueId('pair', d.pairs.map(x => x.id));
-    d.pairs.push(blankPair(id));
-    setDraft(d);
-    setMode({ kind: 'one', id });
+  const addPair = (back: 'all' | 'view') => {
+    const base = mode ? draft : clone();
+    const id = uniqueId('pair', base.pairs.map(x => x.id));
+    setDraft({ ...base, pairs: [...base.pairs, blankPair(id)] });
+    setMode({ kind: 'one', id, back });
   };
   const done = () => {
     const m = mode;
     save(draft);
     setMode(null);
     toast('저장되었습니다');
-    if (m && m.kind === 'one') router.push(`/pair?p=${encodeURIComponent(m.id)}`);
+    if (m && m.kind === 'one' && m.back === 'view') router.push(`/pair?p=${encodeURIComponent(m.id)}`);
   };
   const removeOne = (id: string) => {
-    save({ ...draft, pairs: draft.pairs.filter(p => p.id !== id) });
+    const next = { ...draft, pairs: draft.pairs.filter(p => p.id !== id) };
+    if (mode && mode.kind === 'one' && mode.back === 'all') { setDraft(next); setMode({ kind: 'all' }); return; }
+    save(next);
     setMode(null);
     toast('삭제되었습니다');
     router.push('/pair');
   };
   const edit: Edit = fn => setDraft(prev => fn(prev));
+  const backToAll = mode && mode.kind === 'one' && mode.back === 'all';
+
+  const actions = mode && (
+    <>
+      {backToAll && <button className="btn btn-ghost" onClick={() => setMode({ kind: 'all' })}>← 목록 편집으로</button>}
+      {mode.kind === 'all' && <button className="btn btn-ghost" onClick={() => setDraft(defaultPair())}>예시로 되돌리기</button>}
+      <button className="btn btn-dark" onClick={done}>SAVE</button>
+      <button className="btn btn-ghost" onClick={() => setMode(null)}>CANCEL</button>
+    </>
+  );
 
   return (
     <section className="page">
@@ -662,17 +735,11 @@ function PairInner() {
         <EditableDesc k="pair-desc" def="Couples & Pairs" />
         {isAdmin && (
           <div className="head-actions">
-            {mode ? (
-              <>
-                {mode.kind === 'all' && <button className="btn btn-ghost" onClick={() => setDraft(defaultPair())}>예시로 되돌리기</button>}
-                <button className="btn btn-dark" onClick={done}>SAVE</button>
-                <button className="btn btn-ghost" onClick={() => setMode(null)}>CANCEL</button>
-              </>
-            ) : pair ? (
+            {mode ? actions : pair ? (
               <button className="btn btn-dark" onClick={() => editOne(pair.id)}>✎ 이 페어 수정</button>
             ) : (
               <>
-                <button className="btn btn-ghost" onClick={addOne}>＋ 페어 추가</button>
+                <button className="btn btn-ghost" onClick={() => addPair('view')}>＋ 페어 추가</button>
                 <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
               </>
             )}
@@ -681,8 +748,17 @@ function PairInner() {
       </div>
 
       {loaded && (mode
-        ? <PairEditor key={mode.kind === 'one' ? mode.id : 'all'} doc={draft} edit={edit} chars={oc.chars}
-          onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne} />
+        ? (
+          <>
+            <PairEditor key={mode.kind === 'one' ? mode.id : 'all'} doc={draft} edit={edit} chars={oc.chars}
+              onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne}
+              onOpen={id => setMode({ kind: 'one', id, back: 'all' })} onAdd={() => addPair('all')} />
+            <div className="ed-bar">
+              <span>{mode.kind === 'one' ? '이 페어를 수정하는 중 — SAVE를 눌러야 저장돼요' : '목록을 편집하는 중 — SAVE를 눌러야 저장돼요'}</span>
+              {actions}
+            </div>
+          </>
+        )
         : pair ? <PairProfile key={pair.id} pair={pair} doc={doc} chars={oc.chars} /> : <PairList doc={doc} chars={oc.chars} />)}
     </section>
   );

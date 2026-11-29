@@ -12,6 +12,8 @@ export const OC_KEY = 'ohome.oc.v1';
 /** max를 비우면 캐릭터의 statMax(기본 100)를 쓴다 */
 export interface OcStat { name: string; value: number; max?: number }
 export interface OcBadge { image?: string; title?: string; sub?: string }
+/** 관계 탭에 직접 적는 관계 — oc가 있으면 OC 목록의 캐릭터와 연결(눌러서 이동), 없으면 글로만 */
+export interface OcRelation { id: string; oc?: string; name?: string; label?: string; note?: string; thumb?: string }
 export interface OcTab { id: string; name: string; auto?: boolean; sections: OwnerSection[] }
 /** 스탠딩 버전(기본·AU·성장·의상…) — 적은 항목만 캐릭터 기본 내용을 덮어쓴다 */
 export interface OcVersion {
@@ -42,6 +44,14 @@ export interface OcChar {
   /** 능력치 막대의 기본 최대치 (기본 100) — 항목마다 따로 정할 수도 있다 */
   statMax: number;
   stats: OcStat[];
+  /** 관계 탭에 직접 적은 관계들 */
+  relations: OcRelation[];
+  /** 관계 탭에 「이 캐릭터가 들어간 페어」를 자동으로 보여줄지 */
+  autoPairs: boolean;
+  /** 관계 탭에 「같은 진영 캐릭터」를 자동으로 보여줄지 */
+  autoFaction: boolean;
+  /** 스탠딩의 흰 배경을 없애서 화면에 자연스럽게 얹기 (투명 PNG는 영향 없음) */
+  blendWhite: boolean;
   versions: OcVersion[];
   tabs: OcTab[];
 }
@@ -62,7 +72,7 @@ function defaultChar(id: string, name: string, en: string, no: string): OcChar {
   return {
     id, name, en, tag: no, subtitle: '한 줄 소개가 들어갑니다', desc: '짧은 설명이 들어갑니다.',
     color: '', faction: '진영 A', badge: { image: '', title: '진영 A', sub: '진영 설명' },
-    statMax: 100,
+    statMax: 100, relations: [], autoPairs: true, autoFaction: true, blendWhite: true,
     stats: [
       { name: '근력', value: 60 }, { name: '민첩', value: 80 }, { name: '지능', value: 50 },
       { name: '매력', value: 70 }, { name: '운', value: 40 },
@@ -144,6 +154,15 @@ function normalize(raw: unknown): OcDoc {
           faction: str(c?.faction),
           badge: { image: str(c?.badge?.image), title: str(c?.badge?.title), sub: str(c?.badge?.sub) },
           statMax: num(c?.statMax, 100) > 0 ? num(c?.statMax, 100) : 100,
+          relations: Array.isArray(c?.relations)
+            ? c.relations.map((r, ri) => ({
+              id: str(r?.id, `${id}-r${ri}`), oc: str(r?.oc) || undefined, name: str(r?.name), label: str(r?.label),
+              note: str(r?.note), thumb: str(r?.thumb),
+            }))
+            : [],
+          autoPairs: c?.autoPairs !== false,
+          autoFaction: c?.autoFaction !== false,
+          blendWhite: c?.blendWhite !== false,
           stats: Array.isArray(c?.stats)
             ? c.stats.map(s => ({
               name: str(s?.name),
@@ -198,7 +217,7 @@ export function useOc(): [OcDoc, (next: OcDoc) => void, boolean] {
 export function blankChar(id: string, no: number): OcChar {
   return {
     id, name: '', en: '', tag: `No.${String(no).padStart(2, '0')}`, subtitle: '', desc: '', thumb: '', color: '', faction: '',
-    badge: { image: '', title: '', sub: '' }, statMax: 100, stats: [],
+    badge: { image: '', title: '', sub: '' }, statMax: 100, stats: [], relations: [], autoPairs: true, autoFaction: true, blendWhite: true,
     versions: [{ id: `${id}-v0`, label: '기본', image: '' }],
     tabs: [{ id: `${id}-t0`, name: '프로필', sections: [] }],
   };

@@ -52,6 +52,14 @@ a.rel-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0, 
 .rel-text strong { font-size: calc(15px * var(--fs, 1)); font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
 .rel-text span { font-size: calc(10.5px * var(--fs, 1)); letter-spacing: .08em; opacity: .85; }
 
+/* 이미지가 없는 카드(글로만 적은 관계 등) */
+.rel-card.is-plain { background: var(--cx-soft); border: 1px dashed var(--cx-line); }
+.rel-card.is-plain .rel-shade { display: none; }
+.rel-card.is-plain .rel-text { color: var(--cx-ink); }
+.rel-card.is-plain .rel-text strong { color: var(--cx-title); }
+.rel-card.is-plain .rel-text span { opacity: .75; }
+.rel-card.is-plain .rel-label { top: 10px; }
+
 /* ---------- 편집 부품 ---------- */
 .cx-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .cx-row > .k-input { flex: 1 1 150px; min-width: 0; }
@@ -75,4 +83,71 @@ a.rel-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0, 
 
 @media (max-width: 860px) {
   .cx-rows { grid-template-columns: 96px minmax(0, 1fr); }
+}
+
+/* ==========================================================
+   편집 화면 공통 (OC · Pair) — 구역 탭 · 2열 입력 · 칩 선택 · 접이식 칸
+   ========================================================== */
+.ed { display: grid; gap: 18px; padding: 24px 26px 18px; }
+.ed-body { display: grid; gap: 16px; }
+.ed-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, .05); width: fit-content; max-width: 100%; }
+.ed-tab { padding: 8px 18px; border-radius: 999px; background: none; font-size: calc(13px * var(--fs, 1)); font-weight: 700; color: var(--sub); cursor: var(--cur-pointer, pointer); transition: background .2s, color .2s; }
+.ed-tab:hover { color: var(--ink); }
+.ed-tab.on { background: var(--panel-solid, #fff); color: var(--ink); box-shadow: 0 1px 6px rgba(0, 0, 0, .12); }
+.ed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.ed-f { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.ed-f.wide { grid-column: 1 / -1; }
+.ed-card { display: grid; gap: 12px; padding: 16px 18px; border: 1.5px solid var(--line); border-radius: var(--radius-s); background: rgba(0, 0, 0, .015); }
+.ed-card-h { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.ed-card-h b { font-size: calc(14px * var(--fs, 1)); font-weight: 800; color: var(--ink); }
+.ed-card-h span { flex: 1; font-size: calc(11.5px * var(--fs, 1)); color: var(--faint); }
+
+/* 고르기 칩 (탭·버전·타임라인·로그 선택) */
+.ed-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-chip { padding: 7px 16px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--panel-solid, #fff); font-size: calc(13px * var(--fs, 1)); font-weight: 700; color: var(--sub); cursor: var(--cur-pointer, pointer); transition: all .2s; }
+.ed-chip:hover { border-color: var(--accent); color: var(--ink); }
+.ed-chip.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.ed-chip--add { border-style: dashed; background: none; }
+
+/* 접이식 칸 */
+.ed-secs { display: grid; gap: 10px; }
+.ed-sec { border: 1.5px solid var(--line); border-radius: var(--radius-s); background: var(--panel-solid, #fff); overflow: hidden; }
+.ed-sec-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; background: rgba(0, 0, 0, .03); }
+.ed-sec-head > .k-input { flex: 1 1 160px; min-width: 0; }
+.ed-fold { width: 26px; height: 26px; border-radius: 6px; background: none; font-size: 14px; color: var(--sub); cursor: var(--cur-pointer, pointer); }
+.ed-fold:hover { background: var(--line); }
+.ed-sec-body { display: grid; gap: 14px; padding: 14px 16px 16px; }
+.ed-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.ed-col { display: grid; gap: 8px; align-content: start; min-width: 0; }
+
+/* 목록 편집의 한 줄 */
+.ed-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: var(--radius-s); background: var(--panel-solid, #fff); }
+.ed-item-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ed-item-main b { font-size: calc(14px * var(--fs, 1)); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-item-main small { font-size: calc(11px * var(--fs, 1)); color: var(--faint); }
+.ed-rel { display: grid; gap: 10px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius-s); background: var(--panel-solid, #fff); }
+
+/* 아래에 붙어 따라오는 저장 줄 — 긴 편집 화면에서도 SAVE를 바로 누를 수 있다 */
+.ed-bar { position: sticky; bottom: 14px; z-index: 20; display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 10px 14px; border-radius: 999px; background: var(--panel-solid, #fff); box-shadow: 0 8px 28px rgba(0, 0, 0, .28); }
+.ed-bar > span { flex: 1; font-size: calc(12px * var(--fs, 1)); color: var(--sub); }
+
+/* 이미지 주소로 넣기 */
+.cx-urlbox { display: grid; gap: 8px; flex-basis: 100%; padding: 10px 12px; border: 1px dashed var(--line-dark, var(--line)); border-radius: var(--radius-s); background: var(--panel-solid, #fff); }
+.cx-mini.is-on { background: var(--ink); color: #fff; }
+
+/* 페어 멤버·관계 고르기 칩 */
+.pr-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 260px; min-width: 0; }
+.pr-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 4px; border: 1.5px solid var(--line); border-radius: 99px; background: var(--panel-solid, #fff); font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--ink); cursor: var(--cur-pointer, pointer); transition: border-color .2s, background .2s; }
+.pr-chip .cx-thumb { width: 26px; height: 26px; border-radius: 50%; }
+.pr-chip--text { padding: 6px 14px; }
+.pr-chip:hover { border-color: var(--accent); }
+.pr-chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel-solid, #fff)); }
+.pr-ed-n { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--line); font-size: 11px; color: var(--ink); }
+.oc-ed-name { font-size: calc(14px * var(--fs, 1)); color: var(--ink); }
+.oc-fl { min-width: 84px; }
+
+@media (max-width: 860px) {
+  .ed { padding: 18px 14px; }
+  .ed-grid, .ed-two { grid-template-columns: minmax(0, 1fr); }
+  .ed-bar { border-radius: 16px; flex-wrap: wrap; }
 }

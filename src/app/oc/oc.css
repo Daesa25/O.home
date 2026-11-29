@@ -82,10 +82,12 @@
 .oc-variants .is-active .oc-var-thumb { border: 2px solid var(--cx-accent); filter: none; opacity: 1; }
 
 /* 스탠딩 */
-.oc-stand { grid-column: 2; grid-row: 1; position: relative; z-index: 2; min-height: 0; align-self: end; display: flex; justify-content: center; align-items: flex-end; margin: 0; padding: 0 0 18px; pointer-events: none; }
-.oc-stand-img { display: block; max-width: 100%; max-height: min(var(--stand-size, 780px), 820px); width: auto; height: auto; animation: ocStandIn 1.2s cubic-bezier(.2, .7, .2, 1) both; }
+.oc-stand { grid-column: 2; grid-row: 1; position: relative; z-index: 2; min-height: 0; align-self: stretch; display: flex; justify-content: center; align-items: flex-end; margin: 0; padding: 64px 28px 0; pointer-events: none; }
+.oc-stand-img { display: block; max-width: 100%; max-height: min(var(--stand-size, 780px), 100%); width: auto; height: auto; object-fit: contain; animation: ocStandIn 1.2s cubic-bezier(.2, .7, .2, 1) both; }
+/* 흰 배경 그림도 바탕에 자연스럽게 얹는다 (투명 PNG는 그대로) — 블렌드는 스탠딩 칸 전체에 걸어야 바탕과 섞인다 */
+.oc-stand.is-blend { mix-blend-mode: multiply; }
 @keyframes ocStandIn { from { opacity: 0; transform: translateY(24px); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
-.oc-stand-ph { width: min(400px, 100%); height: 780px; display: grid; place-items: center; margin-bottom: 20px; border: 1px dashed var(--cx-line); border-radius: 160px 160px 24px 24px; font-size: 12px; letter-spacing: .3em; color: var(--cx-sub); }
+.oc-stand-ph { width: min(400px, 100%); height: min(760px, 100%); display: grid; place-items: center; margin-bottom: 20px; border: 1px dashed var(--cx-line); border-radius: 160px 160px 24px 24px; font-size: 12px; letter-spacing: .3em; color: var(--cx-sub); }
 
 /* 오른쪽 정보 */
 .oc-panel { grid-column: 3; grid-row: 1; position: relative; z-index: 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 60px 44px 32px 0; animation: ocPanel .55s ease both; }

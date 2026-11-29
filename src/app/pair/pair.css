@@ -131,7 +131,8 @@ a.pr-portrait:hover .pr-portrait-go { opacity: 1; transform: none; }
   scrollbar-color: var(--cx-line) transparent;
   animation: prDetail .55s cubic-bezier(.2, .7, .2, 1) both;
 }
-.pr-frame.is-wide .pr-detail { width: min(1100px, calc(100% - 56px)); }
+/* 타임라인·로그는 프레임 가운데에 크게 펼쳐진다 (칸·갤러리는 오른쪽에 그대로) */
+.pr-frame.is-wide .pr-detail { left: 28px; right: 28px; width: auto; }
 .pr-detail-title { margin-bottom: 22px; font-size: calc(26px * var(--fs, 1)); font-weight: 800; letter-spacing: -.02em; color: var(--cx-title); }
 @keyframes prDetail { from { opacity: 0; transform: translateX(50px); } to { opacity: 1; transform: none; } }
 
@@ -148,11 +149,14 @@ a.pr-portrait:hover .pr-portrait-go { opacity: 1; transform: none; }
 .tl-desc { margin-bottom: 8px; font-size: calc(13px * var(--fs, 1)); color: var(--cx-sub); }
 .tl-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--cx-line) transparent; }
 .tl-track { position: relative; height: 310px; min-width: 100%; }
-.tl-axis { position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--cx-line); }
-.tl-item { position: absolute; top: 50%; width: 0; height: 0; background: none; cursor: var(--cur-pointer, pointer); animation: cxUp .6s ease both; }
-.tl-dot { position: absolute; left: 0; top: 0; width: var(--dot, 16px); height: var(--dot, 16px); margin: calc(var(--dot, 16px) / -2) 0 0 calc(var(--dot, 16px) / -2); border-radius: 50%; background: var(--cx-card); border: 3px solid var(--cx-accent); transition: background .2s, transform .2s; }
-.tl-item.is-active .tl-dot, .tl-item:hover .tl-dot { background: var(--cx-accent); transform: scale(1.15); }
-.tl-stick { position: absolute; left: 0; height: var(--stick, 50px); border-left: 1px solid var(--cx-line); }
+.tl-axis { position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid color-mix(in srgb, var(--cx-ink) 55%, transparent); }
+.tl-axis::before, .tl-axis::after { content: ""; position: absolute; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--cx-ink); }
+.tl-axis::before { left: -4px; }
+.tl-axis::after { right: -4px; }
+.tl-item { position: absolute; top: 50%; width: 0; height: 0; padding: 0; border: 0; background: none; outline: none; cursor: var(--cur-pointer, pointer); animation: cxUp .6s ease both; }
+.tl-dot { position: absolute; left: 0; top: 0; width: var(--dot, 16px); height: var(--dot, 16px); margin: calc(var(--dot, 16px) / -2) 0 0 calc(var(--dot, 16px) / -2); border-radius: 50%; background: var(--cx-accent); transition: box-shadow .25s; }
+.tl-item.is-active .tl-dot, .tl-item:hover .tl-dot, .tl-item:focus-visible .tl-dot { box-shadow: 0 0 0 7px color-mix(in srgb, var(--cx-accent) 22%, transparent); }
+.tl-stick { position: absolute; left: -1px; height: var(--stick, 50px); border-left: 2px solid var(--cx-ink); }
 .tl-item.is-up .tl-stick { bottom: calc(var(--dot, 16px) / 2); }
 .tl-item.is-down .tl-stick { top: calc(var(--dot, 16px) / 2); }
 .tl-label { position: absolute; left: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; width: 150px; text-align: center; }
@@ -205,12 +209,6 @@ a.pr-portrait:hover .pr-portrait-go { opacity: 1; transform: none; }
 .lg-say.is-cont .lg-name { height: 0; margin: 0; }
 
 /* ---------- 편집 ---------- */
-.pr-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 260px; min-width: 0; }
-.pr-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 4px; border: 1.5px solid var(--line); border-radius: 99px; background: var(--panel-solid, #fff); font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--ink); cursor: var(--cur-pointer, pointer); transition: border-color .2s, background .2s; }
-.pr-chip .cx-thumb { width: 26px; height: 26px; border-radius: 50%; }
-.pr-chip--text { padding: 6px 14px; }
-.pr-chip:hover { border-color: var(--accent); }
-.pr-chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel-solid, #fff)); }
 .pr-ed-pair { display: grid; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .pr-ed-n { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--line); font-size: 11px; color: var(--ink); }
 .pr-fl { min-width: 84px; }
