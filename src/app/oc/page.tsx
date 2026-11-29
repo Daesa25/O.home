@@ -9,7 +9,7 @@
  * 큰 제목·설명 문구는 다른 페이지와 똑같이 메뉴 관리 / 연필(✎)로 바꾼다.
  */
 import React, { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import './oc.css';
 import { useAuth } from '@/lib/auth';
 import { useOc, defaultOc, blankChar, OcDoc, OcChar, OcVersion, OcTab, OcStat } from '@/lib/ocStore';
@@ -113,6 +113,9 @@ function OcProfile({ ch, doc }: { ch: OcChar; doc: OcDoc }) {
   return (
     <div className="oc-pf cx-theme"
       style={{ ...themeVars(m.color), '--stand-size': `${ch.standingSize ?? 780}px`, '--bg-op': doc.bgOpacity / 100 } as React.CSSProperties}>
+      <NavLink className="oc-back" href="/oc" title="목록으로">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </NavLink>
       {doc.bgStanding && v.image && <BgBox key={`bg-${v.id}-${v.image}`} src={v.image} className="oc-bgstand" />}
 
       {ch.versions.length > 1 && (
@@ -155,13 +158,17 @@ function OcProfile({ ch, doc }: { ch: OcChar; doc: OcDoc }) {
 
         {ch.stats.length > 0 && (
           <div className="oc-stats">
-            {ch.stats.map((s, i) => (
-              <div className="oc-stat" key={i}>
-                <span className="oc-stat-name">{s.name}</span>
-                <span className="oc-stat-bar"><i style={{ '--w': `${s.value}%`, animationDelay: `${0.3 + i * 0.05}s` } as React.CSSProperties} /></span>
-                <span className="oc-stat-val">{s.value}</span>
-              </div>
-            ))}
+            {ch.stats.map((s, i) => {
+              const max = s.max ?? ch.statMax ?? 100;
+              const pct = Math.min(100, Math.max(0, (s.value / max) * 100));
+              return (
+                <div className="oc-stat" key={i} title={`${s.value} / ${max}`}>
+                  <span className="oc-stat-name">{s.name}</span>
+                  <span className="oc-stat-bar"><i style={{ '--w': `${pct}%`, animationDelay: `${0.3 + i * 0.05}s` } as React.CSSProperties} /></span>
+                  <span className="oc-stat-val">{s.value}</span>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -270,14 +277,23 @@ function CharEditor({ ch, setChar }: { ch: OcChar; setChar: (fn: (c: OcChar) => 
       <Field label="작은 글자"><KInput value={ch.badge.sub ?? ''} onChange={e => { const x = e.target.value; setChar(c => ({ badge: { ...c.badge, sub: x } })); }} /></Field>
 
       <h5 className="oc-ed-h">능력치 막대 <small>비우면 숨겨져요</small></h5>
+      <div className="cx-row">
+        <span className="cx-lb oc-fl">기본 최대치</span>
+        <KStep value={ch.statMax} min={1} max={9999} step={ch.statMax >= 100 ? 10 : 1}
+          onChange={x => setChar(() => ({ statMax: x }))} />
+        <span className="cx-lb">막대가 가득 차는 값 (예: 10단계면 10)</span>
+      </div>
       {ch.stats.map((s, i) => (
         <div className="cx-row" key={i}>
           <KInput placeholder="항목 이름" value={s.name} onChange={e => { const x = e.target.value; setStats(ss => patchAt(ss, i, { name: x })); }} />
-          <KStep value={s.value} min={0} max={100} step={5} onChange={x => setStats(ss => patchAt(ss, i, { value: x }))} />
+          <span className="cx-lb">값</span>
+          <KStep value={s.value} min={0} max={s.max ?? ch.statMax} step={1} onChange={x => setStats(ss => patchAt(ss, i, { value: x }))} />
+          <span className="cx-lb">최대(0=기본)</span>
+          <KStep value={s.max ?? 0} min={0} max={9999} step={1} onChange={x => setStats(ss => patchAt(ss, i, { max: x > 0 ? x : undefined }))} />
           <button type="button" className="btn btn-ghost cx-mini" onClick={() => setStats(ss => removeAt(ss, i))}>삭제</button>
         </div>
       ))}
-      <div><button type="button" className="btn btn-ghost cx-mini" onClick={() => setStats(ss => [...ss, { name: '', value: 50 }])}>＋ 능력치 추가</button></div>
+      <div><button type="button" className="btn btn-ghost cx-mini" onClick={() => setStats(ss => [...ss, { name: '', value: Math.round(ch.statMax / 2) }])}>＋ 능력치 추가</button></div>
 
       <h5 className="oc-ed-h">스탠딩 버전</h5>
       <VersionEditor ch={ch} setChar={setChar} />
@@ -290,11 +306,33 @@ function CharEditor({ ch, setChar }: { ch: OcChar; setChar: (fn: (c: OcChar) => 
   );
 }
 
-function OcEditor({ doc, edit, focusId }: { doc: OcDoc; edit: Edit; focusId?: string }) {
+function OcEditor({ doc, edit, onlyId, onDelete }: { doc: OcDoc; edit: Edit; onlyId?: string; onDelete: (id: string) => void }) {
   const del = useConfirmDelete();
-  const [openId, setOpenId] = useState<string>(focusId ?? doc.chars[0]?.id ?? '');
+  const [openId, setOpenId] = useState<string>(doc.chars[0]?.id ?? '');
   const setChar = (ci: number) => (fn: (c: OcChar) => Partial<OcChar>) =>
     edit(d => ({ ...d, chars: d.chars.map((x, k) => (k === ci ? { ...x, ...fn(x) } : x)) }));
+
+  /* 캐릭터 한 명만 고치는 화면 (프로필의 「이 캐릭터 수정」, 「캐릭터 추가」) */
+  if (onlyId) {
+    const ci = doc.chars.findIndex(c => c.id === onlyId);
+    const c = doc.chars[ci];
+    if (!c) return <p className="hint" style={{ textAlign: 'center', padding: '40px 0' }}>캐릭터를 찾을 수 없습니다</p>;
+    return (
+      <div className="panel oc-ed">
+        <div className="cx-row">
+          <Thumb src={thumbOf(c)} />
+          <b className="oc-ed-name">{c.name || '새 캐릭터'}</b>
+          <span className="cx-lb">{c.id}</span>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn btn-ghost cx-mini"
+            onClick={() => del.ask(`「${c.name || c.id}」 캐릭터를 삭제할까요?`, () => onDelete(c.id), '이 캐릭터가 들어간 페어의 멤버 연결은 이름만 남게 됩니다.')}>이 캐릭터 삭제</button>
+        </div>
+        <CharEditor ch={c} setChar={setChar(ci)} />
+        <p className="hint" style={{ margin: 0 }}>SAVE를 눌러야 저장돼요. 이미지는 올리는 즉시 저장소에 올라가요.</p>
+        {del.element}
+      </div>
+    );
+  }
 
   return (
     <div className="panel oc-ed">
@@ -346,20 +384,45 @@ function OcEditor({ doc, edit, focusId }: { doc: OcDoc; edit: Edit; focusId?: st
 
 /* ---------- 페이지 ---------- */
 
+type Mode = { kind: 'all' } | { kind: 'one'; id: string } | null;
+
 function OcInner() {
   const { isAdmin } = useAuth();
   const toast = useToast();
+  const router = useRouter();
   const sp = useSearchParams();
   const cid = sp.get('c') ?? '';
   const [doc, save, loaded] = useOc();
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<Mode>(null);
   const [draft, setDraft] = useState<OcDoc>(doc);
 
-  useEffect(() => { if (!isAdmin) setEditing(false); }, [isAdmin]);
+  useEffect(() => { if (!isAdmin) setMode(null); }, [isAdmin]);
 
   const ch = cid ? doc.chars.find(c => c.id === cid) : undefined;
-  const start = () => { setDraft(JSON.parse(JSON.stringify(doc)) as OcDoc); setEditing(true); };
-  const done = () => { save(draft); setEditing(false); toast('저장되었습니다'); };
+  const clone = () => JSON.parse(JSON.stringify(doc)) as OcDoc;
+  const editAll = () => { setDraft(clone()); setMode({ kind: 'all' }); };
+  const editOne = (id: string) => { setDraft(clone()); setMode({ kind: 'one', id }); };
+  /** 새 캐릭터 — SAVE를 눌러야 실제로 생기고, CANCEL하면 없던 일이 된다 */
+  const addOne = () => {
+    const d = clone();
+    const id = uniqueId('char', d.chars.map(x => x.id));
+    d.chars.push(blankChar(id, d.chars.length + 1));
+    setDraft(d);
+    setMode({ kind: 'one', id });
+  };
+  const done = () => {
+    const m = mode;
+    save(draft);
+    setMode(null);
+    toast('저장되었습니다');
+    if (m && m.kind === 'one') router.push(`/oc?c=${encodeURIComponent(m.id)}`);
+  };
+  const removeOne = (id: string) => {
+    save({ ...draft, chars: draft.chars.filter(c => c.id !== id) });
+    setMode(null);
+    toast('삭제되었습니다');
+    router.push('/oc');
+  };
   const edit: Edit = fn => setDraft(prev => fn(prev));
 
   return (
@@ -367,22 +430,28 @@ function OcInner() {
       <div className="page-head">
         <PageTitle>OC</PageTitle>
         <EditableDesc k="oc-desc" def="Original Characters" />
-        <div className="head-actions">
-          {!editing && ch && <NavLink className="btn btn-ghost" href="/oc">← 목록</NavLink>}
-          {isAdmin && (editing ? (
-            <>
-              <button className="btn btn-ghost" onClick={() => setDraft(defaultOc())}>예시로 되돌리기</button>
-              <button className="btn btn-dark" onClick={done}>SAVE</button>
-              <button className="btn btn-ghost" onClick={() => setEditing(false)}>CANCEL</button>
-            </>
-          ) : (
-            <button className="btn btn-dark" onClick={start}>✎ EDIT</button>
-          ))}
-        </div>
+        {isAdmin && (
+          <div className="head-actions">
+            {mode ? (
+              <>
+                {mode.kind === 'all' && <button className="btn btn-ghost" onClick={() => setDraft(defaultOc())}>예시로 되돌리기</button>}
+                <button className="btn btn-dark" onClick={done}>SAVE</button>
+                <button className="btn btn-ghost" onClick={() => setMode(null)}>CANCEL</button>
+              </>
+            ) : ch ? (
+              <button className="btn btn-dark" onClick={() => editOne(ch.id)}>✎ 이 캐릭터 수정</button>
+            ) : (
+              <>
+                <button className="btn btn-ghost" onClick={addOne}>＋ 캐릭터 추가</button>
+                <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
-      {loaded && (editing
-        ? <OcEditor doc={draft} edit={edit} focusId={ch?.id} />
+      {loaded && (mode
+        ? <OcEditor key={mode.kind === 'one' ? mode.id : 'all'} doc={draft} edit={edit} onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne} />
         : ch ? <OcProfile key={ch.id} ch={ch} doc={doc} /> : <OcList doc={doc} />)}
     </section>
   );

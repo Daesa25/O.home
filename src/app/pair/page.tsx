@@ -10,7 +10,7 @@
  * 멤버는 OC 목록의 캐릭터(눌러서 프로필로 이동) 또는 직접 적은 외부 캐릭터(최대 4명)다.
  */
 import React, { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import './pair.css';
 import { useAuth } from '@/lib/auth';
 import { useOc, OcChar } from '@/lib/ocStore';
@@ -23,7 +23,7 @@ import {
   SectionsView, SectionsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Upload,
   safeHref, themeVars, move, patchAt, removeAt, uniqueId,
 } from '@/components/owner/shared';
-import { KInput, KTextarea, KStep, KSelect } from '@/components/ui/Kit';
+import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { useConfirmDelete } from '@/components/ui/Modal';
 import { PageTitle, EditableDesc } from '@/components/ui/PageText';
@@ -248,6 +248,9 @@ function PairProfile({ pair, doc, chars }: { pair: Pair; doc: PairDoc; chars: Oc
 
   return (
     <div className="pr-cover cx-theme" style={{ ...themeVars(st.color || pair.color), '--stand-size': `${st.size ?? pair.standingSize ?? 800}px` } as React.CSSProperties}>
+      <NavLink className="pr-back" href="/pair" title="목록으로">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </NavLink>
       <div className={`pr-frame${t ? ' is-detail' : ''}${wide ? ' is-wide' : ''}`}>
         <div className={`pr-side pr-side--l${left.length > 1 ? ' is-stacked' : ''}`}>
           {left.map((m, i) => <Portrait key={i} info={m} img={pair.portraits[i]} />)}
@@ -321,29 +324,31 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function MembersEditor({ pair, setPair, chars }: { pair: Pair; setPair: SetPair; chars: OcChar[] }) {
   const setMem = (mi: number, fn: (m: PairMember) => Partial<PairMember>) =>
     setPair(p => ({ members: p.members.map((x, k) => (k === mi ? { ...x, ...fn(x) } : x)) }));
-  const options = chars.map(c => ({ value: c.id, label: c.name || c.id }));
   return (
     <>
-      <p className="hint" style={{ margin: 0 }}>최대 4명. 「내 OC」를 고르면 이름·이미지가 자동으로 따라오고, 누르면 그 프로필로 이동해요.</p>
+      <p className="hint" style={{ margin: 0 }}>최대 4명. OC에서 만든 캐릭터를 눌러 고르면 이름·이미지가 자동으로 따라오고(OC를 고치면 같이 바뀌어요), 페어 화면에서 누르면 그 프로필로 이동해요. 다른 분의 캐릭터는 「직접 입력」으로 적어 주세요.</p>
       {pair.members.map((m, mi) => (
         <div className="cx-box" key={mi}>
           <div className="cx-row">
             <b className="pr-ed-n">{mi + 1}</b>
-            <div className="mini-seg">
-              <button type="button" className={m.oc !== undefined ? 'on' : ''}
-                onClick={() => setMem(mi, x => ({ oc: x.oc ?? chars[0]?.id ?? '' }))}>내 OC</button>
-              <button type="button" className={m.oc === undefined ? 'on' : ''}
+            <div className="pr-pick">
+              {chars.map(c => (
+                <button key={c.id} type="button" className={`pr-chip${m.oc === c.id ? ' on' : ''}`}
+                  onClick={() => setMem(mi, () => ({ oc: c.id }))} title={c.id}>
+                  <Thumb src={thumbOf(c)} />
+                  <span>{c.name || c.id}</span>
+                </button>
+              ))}
+              <button type="button" className={`pr-chip pr-chip--text${m.oc === undefined ? ' on' : ''}`}
                 onClick={() => setMem(mi, () => ({ oc: undefined }))}>직접 입력</button>
             </div>
-            {m.oc !== undefined && (
-              <KSelect minWidth={160} value={m.oc} options={options} placeholder="캐릭터 선택"
-                onChange={v => setMem(mi, () => ({ oc: v }))} />
-            )}
-            <span style={{ flex: 1 }} />
             <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ members: move(p.members, mi, -1), portraits: move(padTo(p.portraits, p.members.length), mi, -1) }))}>▲</button>
             <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ members: move(p.members, mi, 1), portraits: move(padTo(p.portraits, p.members.length), mi, 1) }))}>▼</button>
-            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ members: removeAt(p.members, mi), portraits: removeAt(p.portraits, mi) }))}>삭제</button>
+            <button type="button" className="btn btn-ghost cx-mini" onClick={() => setPair(p => ({ members: removeAt(p.members, mi), portraits: removeAt(p.portraits, mi) }))}>빼기</button>
           </div>
+          {m.oc !== undefined && !chars.some(c => c.id === m.oc) && (
+            <p className="hint" style={{ margin: 0 }}>고른 캐릭터({m.oc})가 OC 목록에 없어요(삭제됐을 수 있어요). 위에서 다시 골라 주세요.</p>
+          )}
           {m.oc === undefined && (
             <>
               <Field label="이름"><KInput value={m.name ?? ''} onChange={e => { const x = e.target.value; setMem(mi, () => ({ name: x })); }} /></Field>
@@ -544,11 +549,33 @@ function PairEditor1({ pair, setPair, chars }: { pair: Pair; setPair: SetPair; c
   );
 }
 
-function PairEditor({ doc, edit, chars, focusId }: { doc: PairDoc; edit: Edit; chars: OcChar[]; focusId?: string }) {
+function PairEditor({ doc, edit, chars, onlyId, onDelete }: { doc: PairDoc; edit: Edit; chars: OcChar[]; onlyId?: string; onDelete: (id: string) => void }) {
   const del = useConfirmDelete();
-  const [openId, setOpenId] = useState<string>(focusId ?? doc.pairs[0]?.id ?? '');
+  const [openId, setOpenId] = useState<string>(doc.pairs[0]?.id ?? '');
   const setPair = (pi: number): SetPair => fn =>
     edit(d => ({ ...d, pairs: d.pairs.map((x, k) => (k === pi ? { ...x, ...fn(x) } : x)) }));
+
+  /* 페어 한 개만 고치는 화면 (「이 페어 수정」, 「페어 추가」) */
+  if (onlyId) {
+    const pi = doc.pairs.findIndex(x => x.id === onlyId);
+    const p = doc.pairs[pi];
+    if (!p) return <p className="hint" style={{ textAlign: 'center', padding: '40px 0' }}>페어를 찾을 수 없습니다</p>;
+    return (
+      <div className="panel oc-ed">
+        <div className="cx-row">
+          <Thumb src={p.thumb} />
+          <b className="oc-ed-name">{p.name || '새 페어'}</b>
+          <span className="cx-lb">{p.id}</span>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn btn-ghost cx-mini"
+            onClick={() => del.ask(`「${p.name || p.id}」 페어를 삭제할까요?`, () => onDelete(p.id))}>이 페어 삭제</button>
+        </div>
+        <PairEditor1 pair={p} setPair={setPair(pi)} chars={chars} />
+        <p className="hint" style={{ margin: 0 }}>SAVE를 눌러야 저장돼요. 이미지는 올리는 즉시 저장소에 올라가요.</p>
+        {del.element}
+      </div>
+    );
+  }
 
   return (
     <div className="panel oc-ed">
@@ -586,21 +613,46 @@ function PairEditor({ doc, edit, chars, focusId }: { doc: PairDoc; edit: Edit; c
 
 /* ---------- 페이지 ---------- */
 
+type Mode = { kind: 'all' } | { kind: 'one'; id: string } | null;
+
 function PairInner() {
   const { isAdmin } = useAuth();
   const toast = useToast();
+  const router = useRouter();
   const sp = useSearchParams();
   const pid = sp.get('p') ?? '';
   const [doc, save, loaded] = usePair();
   const [oc] = useOc();
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<Mode>(null);
   const [draft, setDraft] = useState<PairDoc>(doc);
 
-  useEffect(() => { if (!isAdmin) setEditing(false); }, [isAdmin]);
+  useEffect(() => { if (!isAdmin) setMode(null); }, [isAdmin]);
 
   const pair = pid ? doc.pairs.find(p => p.id === pid) : undefined;
-  const start = () => { setDraft(JSON.parse(JSON.stringify(doc)) as PairDoc); setEditing(true); };
-  const done = () => { save(draft); setEditing(false); toast('저장되었습니다'); };
+  const clone = () => JSON.parse(JSON.stringify(doc)) as PairDoc;
+  const editAll = () => { setDraft(clone()); setMode({ kind: 'all' }); };
+  const editOne = (id: string) => { setDraft(clone()); setMode({ kind: 'one', id }); };
+  /** 새 페어 — SAVE를 눌러야 실제로 생기고, CANCEL하면 없던 일이 된다 */
+  const addOne = () => {
+    const d = clone();
+    const id = uniqueId('pair', d.pairs.map(x => x.id));
+    d.pairs.push(blankPair(id));
+    setDraft(d);
+    setMode({ kind: 'one', id });
+  };
+  const done = () => {
+    const m = mode;
+    save(draft);
+    setMode(null);
+    toast('저장되었습니다');
+    if (m && m.kind === 'one') router.push(`/pair?p=${encodeURIComponent(m.id)}`);
+  };
+  const removeOne = (id: string) => {
+    save({ ...draft, pairs: draft.pairs.filter(p => p.id !== id) });
+    setMode(null);
+    toast('삭제되었습니다');
+    router.push('/pair');
+  };
   const edit: Edit = fn => setDraft(prev => fn(prev));
 
   return (
@@ -608,22 +660,29 @@ function PairInner() {
       <div className="page-head">
         <PageTitle>PAIR</PageTitle>
         <EditableDesc k="pair-desc" def="Couples & Pairs" />
-        <div className="head-actions">
-          {!editing && pair && <NavLink className="btn btn-ghost" href="/pair">← 목록</NavLink>}
-          {isAdmin && (editing ? (
-            <>
-              <button className="btn btn-ghost" onClick={() => setDraft(defaultPair())}>예시로 되돌리기</button>
-              <button className="btn btn-dark" onClick={done}>SAVE</button>
-              <button className="btn btn-ghost" onClick={() => setEditing(false)}>CANCEL</button>
-            </>
-          ) : (
-            <button className="btn btn-dark" onClick={start}>✎ EDIT</button>
-          ))}
-        </div>
+        {isAdmin && (
+          <div className="head-actions">
+            {mode ? (
+              <>
+                {mode.kind === 'all' && <button className="btn btn-ghost" onClick={() => setDraft(defaultPair())}>예시로 되돌리기</button>}
+                <button className="btn btn-dark" onClick={done}>SAVE</button>
+                <button className="btn btn-ghost" onClick={() => setMode(null)}>CANCEL</button>
+              </>
+            ) : pair ? (
+              <button className="btn btn-dark" onClick={() => editOne(pair.id)}>✎ 이 페어 수정</button>
+            ) : (
+              <>
+                <button className="btn btn-ghost" onClick={addOne}>＋ 페어 추가</button>
+                <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
-      {loaded && (editing
-        ? <PairEditor doc={draft} edit={edit} chars={oc.chars} focusId={pair?.id} />
+      {loaded && (mode
+        ? <PairEditor key={mode.kind === 'one' ? mode.id : 'all'} doc={draft} edit={edit} chars={oc.chars}
+          onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne} />
         : pair ? <PairProfile key={pair.id} pair={pair} doc={doc} chars={oc.chars} /> : <PairList doc={doc} chars={oc.chars} />)}
     </section>
   );

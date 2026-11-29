@@ -9,7 +9,8 @@ import type { OwnerSection } from './ownerStore';
 
 export const OC_KEY = 'ohome.oc.v1';
 
-export interface OcStat { name: string; value: number }
+/** max를 비우면 캐릭터의 statMax(기본 100)를 쓴다 */
+export interface OcStat { name: string; value: number; max?: number }
 export interface OcBadge { image?: string; title?: string; sub?: string }
 export interface OcTab { id: string; name: string; auto?: boolean; sections: OwnerSection[] }
 /** 스탠딩 버전(기본·AU·성장·의상…) — 적은 항목만 캐릭터 기본 내용을 덮어쓴다 */
@@ -38,6 +39,8 @@ export interface OcChar {
   color?: string;
   faction?: string;
   badge: OcBadge;
+  /** 능력치 막대의 기본 최대치 (기본 100) — 항목마다 따로 정할 수도 있다 */
+  statMax: number;
   stats: OcStat[];
   versions: OcVersion[];
   tabs: OcTab[];
@@ -59,6 +62,7 @@ function defaultChar(id: string, name: string, en: string, no: string): OcChar {
   return {
     id, name, en, tag: no, subtitle: '한 줄 소개가 들어갑니다', desc: '짧은 설명이 들어갑니다.',
     color: '', faction: '진영 A', badge: { image: '', title: '진영 A', sub: '진영 설명' },
+    statMax: 100,
     stats: [
       { name: '근력', value: 60 }, { name: '민첩', value: 80 }, { name: '지능', value: 50 },
       { name: '매력', value: 70 }, { name: '운', value: 40 },
@@ -139,8 +143,13 @@ function normalize(raw: unknown): OcDoc {
           color: str(c?.color),
           faction: str(c?.faction),
           badge: { image: str(c?.badge?.image), title: str(c?.badge?.title), sub: str(c?.badge?.sub) },
+          statMax: num(c?.statMax, 100) > 0 ? num(c?.statMax, 100) : 100,
           stats: Array.isArray(c?.stats)
-            ? c.stats.map(s => ({ name: str(s?.name), value: Math.min(100, Math.max(0, num(s?.value, 0))) }))
+            ? c.stats.map(s => ({
+              name: str(s?.name),
+              value: Math.max(0, num(s?.value, 0)),
+              max: typeof s?.max === 'number' && s.max > 0 ? s.max : undefined,
+            }))
             : [],
           versions: Array.isArray(c?.versions) && c.versions.length
             ? c.versions.map((v: Partial<OcVersion>, vi) => ({
@@ -189,7 +198,7 @@ export function useOc(): [OcDoc, (next: OcDoc) => void, boolean] {
 export function blankChar(id: string, no: number): OcChar {
   return {
     id, name: '', en: '', tag: `No.${String(no).padStart(2, '0')}`, subtitle: '', desc: '', thumb: '', color: '', faction: '',
-    badge: { image: '', title: '', sub: '' }, stats: [],
+    badge: { image: '', title: '', sub: '' }, statMax: 100, stats: [],
     versions: [{ id: `${id}-v0`, label: '기본', image: '' }],
     tabs: [{ id: `${id}-t0`, name: '프로필', sections: [] }],
   };
