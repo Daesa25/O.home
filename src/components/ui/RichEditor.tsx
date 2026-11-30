@@ -7,6 +7,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { putBlob } from '@/lib/blobStore';
 import { useToast } from '@/components/ui/Toast';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 /** 로컬 모드용 — 파일을 그대로 본문에 심는다 (서버가 없어 올릴 곳이 없을 때) */
 function toDataUrl(f: File): Promise<string> {
@@ -44,6 +45,38 @@ export function RichEditor({ value, onChange, placeholder }: {
     },
     onUpdate: ({ editor: e }) => onChange(e.getHTML()),
   });
+
+  /* 안내 문구(placeholder)는 「비어 있을 때만」 보여야 한다.
+     예전에는 렌더할 때 editor.isEmpty를 한 번 읽어서, 한글을 치는 동안(조합 중)에는 에디터 안에 글이 있는데도
+     화면이 다시 그려지지 않아 안내 문구가 글 위에 그대로 남았다 (v2.0 사용자 제보 — 「글을 넣었는데 안내가 안 사라진다」).
+     그래서 에디터의 변경·입력 이벤트를 직접 따라가고, 한글 조합이 끝날 때까지는 안내 문구를 숨긴다. */
+  const [empty, setEmpty] = useState(true);
+  const [composing, setComposing] = useState(false);
+  useEffect(() => {
+    if (!editor) return;
+    const sync = () => setEmpty(editor.isEmpty);
+    sync();
+    editor.on('transaction', sync);
+    editor.on('update', sync);
+    let dom: HTMLElement | null = null;
+    const start = () => setComposing(true);
+    const end = () => { setComposing(false); sync(); };
+    try {
+      dom = editor.view.dom as HTMLElement;
+      dom.addEventListener('compositionstart', start);
+      dom.addEventListener('compositionend', end);
+      dom.addEventListener('input', sync);
+    } catch { dom = null; }
+    return () => {
+      editor.off('transaction', sync);
+      editor.off('update', sync);
+      if (dom) {
+        dom.removeEventListener('compositionstart', start);
+        dom.removeEventListener('compositionend', end);
+        dom.removeEventListener('input', sync);
+      }
+    };
+  }, [editor]);
 
   // 외부 값이 완전히 바뀐 경우(탭 전환) 동기화
   useEffect(() => {
@@ -100,6 +133,9 @@ export function RichEditor({ value, onChange, placeholder }: {
           onClick={() => { if (!busy) fileRef.current?.click(); }} />
         <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
           onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void insertImage(f); }} />
+        <ImgUrlButton label="🔗" className="re-btn" title="이미지 주소로 넣기"
+          style={{ padding: undefined, fontSize: undefined }}
+          onAdd={us => editor.chain().focus().setImage({ src: us[0] }).run()} />
         {/* 실행 취소·다시 실행은 모바일에서 숨김 — 툴바가 두 줄로 넘어가 본문 영역을 침범 (v1.9 사용자 확정)
             (단축키 Ctrl+Z / Ctrl+Shift+Z는 그대로 동작) */}
         <span className="re-sep re-hide-m" />
@@ -111,7 +147,7 @@ export function RichEditor({ value, onChange, placeholder }: {
       {/* 플레이스홀더는 본문 영역 기준으로 — 툴바가 두 줄이 돼도 안 밀림 (v1.9 사용자 발견) */}
       <div className="re-body">
         <EditorContent editor={editor} />
-        {placeholder && editor.isEmpty && <div className="re-ph">{placeholder}</div>}
+        {placeholder && empty && !composing && <div className="re-ph">{placeholder}</div>}
       </div>
     </div>
   );

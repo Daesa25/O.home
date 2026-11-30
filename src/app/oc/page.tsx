@@ -9,14 +9,14 @@
  * 큰 제목·설명 문구는 다른 페이지와 똑같이 메뉴 관리 / 연필(✎)로 바꾼다.
  */
 import React, { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import './oc.css';
 import { useAuth } from '@/lib/auth';
 import { useOc, defaultOc, blankChar, OcDoc, OcChar, OcVersion, OcTab, OcStat, OcRelation } from '@/lib/ocStore';
 import { usePair } from '@/lib/pairStore';
 import { newId } from '@/lib/postStore';
 import {
-  SectionsView, TabsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Fld, EdTabs,
+  SectionsView, TabsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Fld, EdTabs, SlugField,
   themeVars, move, patchAt, removeAt, uniqueId,
 } from '@/components/owner/shared';
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
@@ -34,7 +34,7 @@ function OcList({ doc }: { doc: OcDoc }) {
   return (
     <div className={`panel oc-grid${doc.grayscale ? ' is-gray' : ''}`}>
       {doc.chars.map((c, i) => (
-        <NavLink key={c.id} className="oc-card" href={`/oc?c=${encodeURIComponent(c.id)}`}>
+        <NavLink key={c.id} className="oc-card" href={`/oc/${encodeURIComponent(c.id)}`}>
           <span className="oc-card-img">
             {thumbOf(c) ? <Pic src={thumbOf(c)} alt={c.name} /> : <span className="oc-ph">NO IMAGE</span>}
           </span>
@@ -73,7 +73,7 @@ function Relations({ ch, chars }: { ch: OcChar; chars: OcChar[] }) {
           {manual.map(r => {
             const oc = r.oc ? chars.find(o => o.id === r.oc) : undefined;
             return oc
-              ? <RelCard key={r.id} href={`/oc?c=${encodeURIComponent(oc.id)}`} name={oc.name} sub={r.note || oc.en}
+              ? <RelCard key={r.id} href={`/oc/${encodeURIComponent(oc.id)}`} name={oc.name} sub={r.note || oc.en}
                 thumb={r.thumb || thumbOf(oc)} label={r.label} />
               : <RelCard key={r.id} name={r.name || r.oc || ''} sub={r.note} thumb={r.thumb} label={r.label} />;
           })}
@@ -87,7 +87,7 @@ function Relations({ ch, chars }: { ch: OcChar; chars: OcChar[] }) {
               return oc ? { name: oc.name, thumb: thumbOf(oc) } : { name: m.name ?? '', thumb: m.thumb ?? '' };
             });
             return (
-              <RelCard key={p.id} href={`/pair?p=${encodeURIComponent(p.id)}`}
+              <RelCard key={p.id} href={`/pair/${encodeURIComponent(p.id)}`}
                 name={p.name || others.map(o => o.name).join(' · ')}
                 sub={p.en || (others.length ? `with ${others.map(o => o.name).join(', ')}` : '')}
                 thumb={p.thumb || others[0]?.thumb} label={p.relation} />
@@ -98,7 +98,7 @@ function Relations({ ch, chars }: { ch: OcChar; chars: OcChar[] }) {
       {mates.length > 0 && (
         <RelGroup title={ch.faction ?? ''} count={mates.length}>
           {mates.map(o => (
-            <RelCard key={o.id} href={`/oc?c=${encodeURIComponent(o.id)}`} name={o.name} sub={o.en} thumb={thumbOf(o)} label={o.tag} />
+            <RelCard key={o.id} href={`/oc/${encodeURIComponent(o.id)}`} name={o.name} sub={o.en} thumb={thumbOf(o)} label={o.tag} />
           ))}
         </RelGroup>
       )}
@@ -108,7 +108,7 @@ function Relations({ ch, chars }: { ch: OcChar; chars: OcChar[] }) {
 
 /* ---------- 보기: 프로필 ---------- */
 
-function OcProfile({ ch, doc }: { ch: OcChar; doc: OcDoc }) {
+function OcProfile({ ch, doc, onEdit }: { ch: OcChar; doc: OcDoc; onEdit?: () => void }) {
   const [vi, setVi] = useState(0);
   const [ti, setTi] = useState(0);
   const [lb, setLb] = useState<{ srcs: string[]; i: number } | null>(null);
@@ -123,11 +123,14 @@ function OcProfile({ ch, doc }: { ch: OcChar; doc: OcDoc }) {
   const bd = ch.badge;
 
   return (
-    <div className="oc-pf cx-theme"
+    <div className={`oc-pf cx-theme${ch.versions.length > 1 ? '' : ' no-var'}`}
       style={{ ...themeVars(m.color), '--stand-size': `${ch.standingSize ?? 780}px`, '--bg-op': doc.bgOpacity / 100 } as React.CSSProperties}>
-      <NavLink className="oc-back" href="/oc" title="목록으로">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      </NavLink>
+      <div className="oc-topbar">
+        <NavLink className="oc-back" href="/oc" title="목록으로">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </NavLink>
+        {onEdit && <button type="button" className="oc-edit" onClick={onEdit}>✎ 이 캐릭터 수정</button>}
+      </div>
       {doc.bgStanding && v.image && <BgBox key={`bg-${v.id}-${v.image}`} src={v.image} className="oc-bgstand" />}
 
       {ch.versions.length > 1 && (
@@ -419,8 +422,9 @@ function CharEditor({ ch, setChar, chars }: { ch: OcChar; setChar: SetChar; char
   );
 }
 
-function OcEditor({ doc, edit, onlyId, onDelete, onOpen, onAdd }: {
+function OcEditor({ doc, edit, onlyId, onDelete, onOpen, onAdd, onRename }: {
   doc: OcDoc; edit: Edit; onlyId?: string; onDelete: (id: string) => void; onOpen: (id: string) => void; onAdd: () => void;
+  onRename: (cur: string, next: string) => void;
 }) {
   const del = useConfirmDelete();
   const setChar = (ci: number): SetChar => fn =>
@@ -439,7 +443,8 @@ function OcEditor({ doc, edit, onlyId, onDelete, onOpen, onAdd }: {
           <button type="button" className="btn btn-ghost cx-mini"
             onClick={() => del.ask(`「${c.name || c.id}」 캐릭터를 삭제할까요?`, () => onDelete(c.id), '이 캐릭터가 들어간 페어의 멤버 연결은 이름만 남게 됩니다.')}>이 캐릭터 삭제</button>
         </div>
-        <CharEditor key={c.id} ch={c} setChar={setChar(ci)} chars={doc.chars} />
+        <SlugField key={c.id} base="/oc/" hint="이 캐릭터 화면의 주소예요 — 영문 소문자·숫자·하이픈만, 바꿔도 페어·관계의 연결은 따라가요" id={c.id} taken={doc.chars.filter(x => x.id !== c.id).map(x => x.id)} onRename={n => onRename(c.id, n)} />
+        <CharEditor ch={c} setChar={setChar(ci)} chars={doc.chars} />
         {del.element}
       </div>
     );
@@ -497,35 +502,69 @@ function OcInner() {
   const toast = useToast();
   const router = useRouter();
   const sp = useSearchParams();
-  const cid = sp.get('c') ?? '';
+  const params = useParams<{ id?: string }>();
+  // /oc/주소 — 예전 /oc?c=주소 도 그대로 열린다
+  let cid = sp.get('c') ?? '';
+  if (params?.id) { try { cid = decodeURIComponent(params.id); } catch { cid = params.id; } }
   const [doc, save, loaded] = useOc();
+  const [pairDoc, savePair] = usePair();
   const [mode, setMode] = useState<Mode>(null);
   const [draft, setDraft] = useState<OcDoc>(doc);
+  const [renames, setRenames] = useState<Record<string, string>>({});   // 원래 주소 → 새 주소 (저장할 때 페어의 멤버 연결에도 반영)
 
   useEffect(() => { if (!isAdmin) setMode(null); }, [isAdmin]);
 
   const ch = cid ? doc.chars.find(c => c.id === cid) : undefined;
   const clone = () => JSON.parse(JSON.stringify(doc)) as OcDoc;
-  const editAll = () => { setDraft(clone()); setMode({ kind: 'all' }); };
-  const editOne = (id: string) => { setDraft(clone()); setMode({ kind: 'one', id, back: 'view' }); };
+  const begin = (d: OcDoc, m: Mode) => { setDraft(d); setRenames({}); setMode(m); };
+  const editAll = () => begin(clone(), { kind: 'all' });
+  const editOne = (id: string) => begin(clone(), { kind: 'one', id, back: 'view' });
   /** 새 캐릭터 — SAVE를 눌러야 실제로 생기고, CANCEL하면 없던 일이 된다 */
   const addChar = (back: 'all' | 'view') => {
     const base = mode ? draft : clone();
     const id = uniqueId('char', base.chars.map(x => x.id));
-    setDraft({ ...base, chars: [...base.chars, blankChar(id, base.chars.length + 1)] });
-    setMode({ kind: 'one', id, back });
+    const next = { ...base, chars: [...base.chars, blankChar(id, base.chars.length + 1)] };
+    if (mode) { setDraft(next); setMode({ kind: 'one', id, back }); } else begin(next, { kind: 'one', id, back });
+  };
+  /** 페이지 주소 바꾸기 — 캐릭터의 주소와 다른 캐릭터 관계 목록의 연결을 함께 바꾼다 */
+  const rename = (cur: string, next: string) => {
+    setDraft(d => ({
+      ...d,
+      chars: d.chars.map(c => (c.id === cur
+        ? { ...c, id: next }
+        : { ...c, relations: c.relations.map(r => (r.oc === cur ? { ...r, oc: next } : r)) })),
+    }));
+    setRenames(m => {
+      const o = { ...m };
+      const orig = Object.keys(o).find(k => o[k] === cur) ?? cur;
+      if (orig === next) delete o[orig]; else o[orig] = next;
+      return o;
+    });
+    setMode(m => (m && m.kind === 'one' && m.id === cur ? { ...m, id: next } : m));
   };
   const done = () => {
     const m = mode;
     save(draft);
+    // 주소가 바뀐 캐릭터를 멤버로 둔 페어도 새 주소로 이어 준다
+    if (Object.keys(renames).length) {
+      savePair({
+        ...pairDoc,
+        pairs: pairDoc.pairs.map(p => ({
+          ...p, members: p.members.map(x => (x.oc && renames[x.oc] ? { ...x, oc: renames[x.oc] } : x)),
+        })),
+      });
+    }
+    setRenames({});
     setMode(null);
     toast('저장되었습니다');
-    if (m && m.kind === 'one' && m.back === 'view') router.push(`/oc?c=${encodeURIComponent(m.id)}`);
+    if (m && m.kind === 'one' && m.back === 'view') router.push(`/oc/${encodeURIComponent(m.id)}`);
+    else if (m && m.kind === 'all' && cid && !draft.chars.some(c => c.id === cid)) router.push('/oc');
   };
   const removeOne = (id: string) => {
     const next = { ...draft, chars: draft.chars.filter(c => c.id !== id) };
     if (mode && mode.kind === 'one' && mode.back === 'all') { setDraft(next); setMode({ kind: 'all' }); return; }
     save(next);
+    setRenames({});
     setMode(null);
     toast('삭제되었습니다');
     router.push('/oc');
@@ -538,23 +577,22 @@ function OcInner() {
       {backToAll && <button className="btn btn-ghost" onClick={() => setMode({ kind: 'all' })}>← 목록 편집으로</button>}
       {mode.kind === 'all' && <button className="btn btn-ghost" onClick={() => setDraft(defaultOc())}>예시로 되돌리기</button>}
       <button className="btn btn-dark" onClick={done}>SAVE</button>
-      <button className="btn btn-ghost" onClick={() => setMode(null)}>CANCEL</button>
+      <button className="btn btn-ghost" onClick={() => { setMode(null); setRenames({}); }}>CANCEL</button>
     </>
   );
 
   return (
     <section className="page">
-      <div className="page-head">
+      {/* 제목은 오른쪽, 버튼은 왼쪽 — 프로필에서는 수정 버튼이 뒤로가기 옆(스테이지 안)에 있다 */}
+      <div className="page-head cx-head">
         <PageTitle>OC</PageTitle>
         <EditableDesc k="oc-desc" def="Original Characters" />
-        {isAdmin && (
+        {isAdmin && (mode || !ch) && (
           <div className="head-actions">
-            {mode ? actions : ch ? (
-              <button className="btn btn-dark" onClick={() => editOne(ch.id)}>✎ 이 캐릭터 수정</button>
-            ) : (
+            {mode ? actions : (
               <>
-                <button className="btn btn-ghost" onClick={() => addChar('view')}>＋ 캐릭터 추가</button>
                 <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
+                <button className="btn btn-ghost" onClick={() => addChar('view')}>＋ 캐릭터 추가</button>
               </>
             )}
           </div>
@@ -564,8 +602,8 @@ function OcInner() {
       {loaded && (mode
         ? (
           <>
-            <OcEditor key={mode.kind === 'one' ? mode.id : 'all'} doc={draft} edit={edit}
-              onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne}
+            <OcEditor key={mode.kind} doc={draft} edit={edit}
+              onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne} onRename={rename}
               onOpen={id => setMode({ kind: 'one', id, back: 'all' })} onAdd={() => addChar('all')} />
             <div className="ed-bar">
               <span>{mode.kind === 'one' ? '이 캐릭터를 수정하는 중 — SAVE를 눌러야 저장돼요' : '목록을 편집하는 중 — SAVE를 눌러야 저장돼요'}</span>
@@ -573,7 +611,7 @@ function OcInner() {
             </div>
           </>
         )
-        : ch ? <OcProfile key={ch.id} ch={ch} doc={doc} /> : <OcList doc={doc} />)}
+        : ch ? <OcProfile key={ch.id} ch={ch} doc={doc} onEdit={isAdmin ? () => editOne(ch.id) : undefined} /> : <OcList doc={doc} />)}
     </section>
   );
 }

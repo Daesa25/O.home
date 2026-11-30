@@ -60,6 +60,7 @@ import { migrateTo, findOrphanFiles } from '@/lib/transfer';
 import { FIRESTORE_RULES, STORAGE_RULES } from '@/lib/firebaseRules';
 import { SCHEMA_SQL } from '@/lib/schemaSql';
 import { PushAdminRow } from '@/components/shell/PushSettings';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 const CATEGORIES = [
   '디자인', '메인 페이지', '위젯', '메뉴 관리', '게시판 관리', '자관 질문', '커미션', 'TRPG', '감상타래', '메모장',
@@ -287,6 +288,8 @@ function DesignPane() {
                 onClick={() => document.getElementById('themeBgFile')?.click()}>
                 {state.vars.bgImageId ? 'CHANGE' : 'UPLOAD'}
               </button>
+              <ImgUrlButton label="주소로 넣기" style={{ height: 35, padding: '0 14px', fontSize: 11 }}
+                onAdd={us => setVar('bgImageId', us[0])} />
               {state.vars.bgImageId && (
                 <button className="btn btn-ghost" style={{ height: 35, padding: '0 14px', fontSize: 11 }}
                   onClick={() => setVar('bgImageId', undefined)}>REMOVE</button>

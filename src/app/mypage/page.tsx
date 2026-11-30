@@ -21,6 +21,7 @@ import { fileDrop } from '@/lib/dnd';
 import { useToast } from '@/components/ui/Toast';
 import { PageTitle, EditableDesc } from '@/components/ui/PageText';
 import { PushSettings } from '@/components/shell/PushSettings';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 export default function MyPage() {
   const router = useRouter();
@@ -146,6 +147,12 @@ export default function MyPage() {
               </div>
               <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
                 onChange={e => { changeAvatar(e.target.files?.[0]); e.target.value = ''; }} />
+              <ImgUrlButton label="주소로 바꾸기" style={{ padding: '4px 10px', fontSize: 10.5 }}
+                onAdd={async urls => {
+                  const r = await updateProfile({ avatarUrl: urls[0] });
+                  setAvOpen(false);
+                  toast(r.ok ? '프로필 이미지가 변경되었습니다' : r.error!);
+                }} />
               {/* 이 사진이 다른 곳에서 안 보이는 이유 — 있을 때만 (v2.0 사용자 지적) */}
               {avNote && (
                 <p className="hint" style={{ margin: 0, maxWidth: 190, textAlign: 'center', lineHeight: 1.5 }}>

@@ -9,6 +9,7 @@ import { DragList } from '@/components/ui/DragList';
 import { useConfirmDelete } from '@/components/ui/Modal';
 import { putBlob, useBlobUrl } from '@/lib/blobStore';
 import { useToast } from '@/components/ui/Toast';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 export interface DiaryFormValue {
   title: string; date: string; moodId: string; body: string;
@@ -97,8 +98,11 @@ export function DiaryForm({ initial, moods, onSave, onCancel }: {
             if (list) setImgs(prev => [...prev, ...Array.from(list).map(f => ({ id: newId(), url: URL.createObjectURL(f), file: f }))]);
             e.target.value = '';
           }} />
-        <button className="btn btn-ghost" style={{ padding: '5px 12px', fontSize: 11, justifySelf: 'center' }}
-          onClick={() => document.getElementById('dyImgF')?.click()}>＋ ADD IMAGE</button>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <button className="btn btn-ghost" style={{ padding: '5px 12px', fontSize: 11 }}
+            onClick={() => document.getElementById('dyImgF')?.click()}>＋ ADD IMAGE</button>
+          <ImgUrlButton multiple onAdd={urls => setImgs(prev => [...prev, ...urls.map(u => ({ id: newId(), url: u, ref: u }))])} />
+        </div>
       </div>
 
       <div>

@@ -32,6 +32,7 @@ export function DotoriForm({ initial, onSave, onCancel }: {
   const [file, setFile] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState('');
   const [removed, setRemoved] = useState(false);
+  const [urlRef, setUrlRef] = useState('');   // 주소로 넣은 이미지 (파일이 아니라 주소 그대로 저장)
   const [crop, setCrop] = useState<CropValue | undefined>(initial?.thumbCrop);
   const [cropOpen, setCropOpen] = useState(false);
 
@@ -41,7 +42,7 @@ export function DotoriForm({ initial, onSave, onCancel }: {
       name: name.trim(), writer: writer.trim(), rule: rule.trim(), people: people.trim(),
       tags: tags.split(',').map(t => t.trim()).filter(Boolean),
       link: link.trim() || undefined, status,
-      imgId: file ? await putBlob(file) : (removed ? undefined : initial?.imgId),
+      imgId: file ? await putBlob(file) : (urlRef || (removed ? undefined : initial?.imgId)),
       thumbCrop: crop,
     });
   };
@@ -63,16 +64,18 @@ export function DotoriForm({ initial, onSave, onCancel }: {
         <input id="dtImgF" type="file" accept="image/*" style={{ display: 'none' }}
           onChange={e => {
             const f = e.target.files?.[0];
-            if (f) { setFile(f); setFileUrl(URL.createObjectURL(f)); setRemoved(false); setCrop(undefined); setCropOpen(true); }
+            if (f) { setFile(f); setUrlRef(''); setFileUrl(URL.createObjectURL(f)); setRemoved(false); setCrop(undefined); setCropOpen(true); }
             e.target.value = '';
           }} />
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <ImgUrlButton style={{ padding: '4px 10px', fontSize: 10.5 }}
+            onAdd={urls => { setFile(null); setUrlRef(urls[0]); setFileUrl(urls[0]); setRemoved(false); setCrop(undefined); setCropOpen(true); }} />
           {(fileUrl || (!removed && initial?.imgId)) && (
             <>
               <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: 10.5 }}
                 onClick={() => setCropOpen(true)}>✂ 썸네일 위치</button>
               <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: 10.5 }}
-                onClick={() => { setFile(null); setFileUrl(''); setRemoved(true); setCrop(undefined); }}>이미지 제거</button>
+                onClick={() => { setFile(null); setUrlRef(''); setFileUrl(''); setRemoved(true); setCrop(undefined); }}>이미지 제거</button>
             </>
           )}
         </div>
@@ -115,6 +118,7 @@ export function DotoriForm({ initial, onSave, onCancel }: {
 
 /** 새 파일(objectURL) 또는 저장 블롭을 소스로 16:9 크롭 */
 import { useBlobUrl } from '@/lib/blobStore';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 function DtCrop({ src, refId, crop, onClose, onApply }: {
   src: string; refId?: string; crop?: CropValue; onClose: () => void; onApply: (c: CropValue) => void;
 }) {

@@ -23,6 +23,7 @@ import { EditableDesc, PageTitle } from '@/components/ui/PageText';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { useToast } from '@/components/ui/Toast';
 import { pushNotif, notifyAdmins } from '@/lib/notifStore';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 // 접기 문구 (게시판 6.2와 동일)
 const FOLD_LABEL = { spoiler: '스포일러 주의', adult: '수위 주의' };
@@ -134,11 +135,13 @@ function ThreadsPageInner() {
   const [foldLabel, setFoldLabel] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [urls, setUrls] = useState<string[]>([]);
+  const [addrs, setAddrs] = useState<string[]>([]);   // 주소로 넣은 이미지 (파일이 아니라 주소 그대로 저장)
   const imgRef = useRef<HTMLInputElement>(null);
   const addFiles = (list: FileList | null) => {
     if (!list) return;
-    const next = [...files, ...Array.from(list)].slice(0, 4); // 이미지 4장 제한 (4.17)
-    if (files.length + list.length > 4) toast('이미지는 최대 4장까지 첨부할 수 있습니다');
+    const room = Math.max(0, 4 - addrs.length);
+    const next = [...files, ...Array.from(list)].slice(0, room); // 이미지 4장 제한 (4.17)
+    if (files.length + list.length > room) toast('이미지는 최대 4장까지 첨부할 수 있습니다');
     setFiles(next);
     setUrls(next.map(f => URL.createObjectURL(f)));
   };
@@ -149,15 +152,15 @@ function ThreadsPageInner() {
   };
   const post = async () => {
     if (!sel) return;
-    if (!text.trim() && files.length === 0) { toast('내용을 입력해 주세요'); return; }
-    const images: string[] = [];
+    if (!text.trim() && files.length === 0 && addrs.length === 0) { toast('내용을 입력해 주세요'); return; }
+    const images: string[] = [...addrs];
     for (const f of files) images.push(await putBlob(f));
     const p: ThreadPost = {
       id: newId(), text: text.trim(), images, date: new Date().toISOString(),
       fold: foldType === 'none' ? undefined : { type: foldType, label: foldType === 'custom' ? foldLabel.trim() || undefined : undefined },
     };
     setWorks(works.map(w => w.id === sel.id ? { ...w, posts: [...w.posts, p] } : w));
-    setText(''); setFiles([]); setUrls([]); setFoldType('none'); setFoldLabel('');
+    setText(''); setFiles([]); setUrls([]); setAddrs([]); setFoldType('none'); setFoldLabel('');
   };
 
   // 글 수정 모달 — 텍스트 + 첨부 이미지 관리 (총 4장 제한)
@@ -391,8 +394,11 @@ function ThreadsPageInner() {
                 {isAdmin && (
                   <div className="thr-write">
                     <textarea placeholder="타래 이어쓰기…" value={text} onChange={e => setText(e.target.value)} />
-                    {urls.length > 0 && (
+                    {(urls.length > 0 || addrs.length > 0) && (
                       <div className="thr-att">
+                        {addrs.map(a => (
+                          <KeepThumb key={a} id={a} onRemove={() => setAddrs(l => l.filter(x => x !== a))} />
+                        ))}
                         {urls.map((u, i) => (
                           <div key={i} className="at">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -409,6 +415,12 @@ function ThreadsPageInner() {
                         <button className="icobtn" data-tip="사진 추가 (최대 4장)" onClick={() => imgRef.current?.click()}>
                           <PhotoIcon />
                         </button>
+                        <ImgUrlButton multiple label="주소로 사진 추가" style={{ padding: '4px 10px', fontSize: 11 }}
+                          onAdd={us => {
+                            const room = Math.max(0, 4 - files.length - addrs.length);
+                            if (us.length > room) toast('이미지는 최대 4장까지 첨부할 수 있습니다');
+                            setAddrs(l => [...l, ...us.slice(0, room)]);
+                          }} />
                         {/* 접기 (v2.0 스포일러 쿠션) — 게시판 글쓰기의 접기와 같은 선택지 */}
                         <KSelect minWidth={122} value={foldType} onChange={v => setFoldType(v as FoldPick)} options={FOLD_OPTIONS} />
                         {foldType === 'custom' && (
@@ -522,6 +534,12 @@ function ThreadsPageInner() {
             <button className="icobtn" data-tip="사진 추가 (최대 4장)" onClick={() => epImgRef.current?.click()}>
               <PhotoIcon />
             </button>
+            <ImgUrlButton multiple label="주소로 사진 추가" style={{ padding: '4px 10px', fontSize: 11, marginLeft: 8 }}
+              onAdd={us => {
+                const room = Math.max(0, 4 - epCount);
+                if (us.length > room) toast('이미지는 최대 4장까지 첨부할 수 있습니다');
+                setEpKeep(k => [...k, ...us.slice(0, room)]);
+              }} />
           </div>
         </div>
       </Modal>

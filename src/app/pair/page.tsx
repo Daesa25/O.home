@@ -10,7 +10,7 @@
  * 멤버는 OC 목록의 캐릭터(눌러서 프로필로 이동) 또는 직접 적은 외부 캐릭터(최대 4명)다.
  */
 import React, { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import './pair.css';
 import { useAuth } from '@/lib/auth';
 import { useOc, OcChar } from '@/lib/ocStore';
@@ -20,7 +20,7 @@ import {
 } from '@/lib/pairStore';
 import { newId } from '@/lib/postStore';
 import {
-  SectionsView, SectionsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Upload, Fld, EdTabs,
+  SectionsView, SectionsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Upload, Fld, EdTabs, SlugField,
   safeHref, themeVars, move, patchAt, removeAt, uniqueId,
 } from '@/components/owner/shared';
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
@@ -39,7 +39,7 @@ interface MemberInfo { name: string; en: string; thumb: string; href: string }
 function memberInfo(m: PairMember, chars: OcChar[]): MemberInfo {
   if (m.oc) {
     const c = chars.find(x => x.id === m.oc);
-    if (c) return { name: c.name, en: c.en ?? '', thumb: thumbOf(c), href: `/oc?c=${encodeURIComponent(c.id)}` };
+    if (c) return { name: c.name, en: c.en ?? '', thumb: thumbOf(c), href: `/oc/${encodeURIComponent(c.id)}` };
     return { name: m.name || m.oc, en: m.en ?? '', thumb: m.thumb ?? '', href: '' };
   }
   return { name: m.name ?? '', en: m.en ?? '', thumb: m.thumb ?? '', href: safeHref(m.link) ?? '' };
@@ -50,11 +50,11 @@ function memberInfo(m: PairMember, chars: OcChar[]): MemberInfo {
 function PairList({ doc, chars }: { doc: PairDoc; chars: OcChar[] }) {
   if (!doc.pairs.length) return <p className="hint" style={{ textAlign: 'center', padding: '60px 0' }}>아직 페어가 없습니다</p>;
   return (
-    <div className="panel pr-grid">
+    <div className="panel pr-grid is-fit">
       {doc.pairs.map(p => {
         const mems = p.members.map(m => memberInfo(m, chars));
         return (
-          <RelCard key={p.id} href={`/pair?p=${encodeURIComponent(p.id)}`} name={p.name}
+          <RelCard key={p.id} href={`/pair/${encodeURIComponent(p.id)}`} name={p.name}
             sub={p.en || mems.map(m => m.name).join(' × ')} thumb={p.thumb || mems[0]?.thumb} label={p.relation} />
         );
       })}
@@ -249,9 +249,6 @@ function PairProfile({ pair, doc, chars }: { pair: Pair; doc: PairDoc; chars: Oc
 
   return (
     <div className="pr-cover cx-theme" style={{ ...themeVars(st.color || pair.color), '--stand-size': `${st.size ?? pair.standingSize ?? 800}px` } as React.CSSProperties}>
-      <NavLink className="pr-back" href="/pair" title="목록으로">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      </NavLink>
       <div className={`pr-frame${t ? ' is-detail' : ''}${wide ? ' is-wide' : ''}`}>
         <div className={`pr-side pr-side--l${left.length > 1 ? ' is-stacked' : ''}`}>
           {left.map((m, i) => <Portrait key={i} info={m} img={pair.portraits[i]} />)}
@@ -616,8 +613,9 @@ function PairEditor1({ pair, setPair, chars }: { pair: Pair; setPair: SetPair; c
   );
 }
 
-function PairEditor({ doc, edit, chars, onlyId, onDelete, onOpen, onAdd }: {
+function PairEditor({ doc, edit, chars, onlyId, onDelete, onOpen, onAdd, onRename }: {
   doc: PairDoc; edit: Edit; chars: OcChar[]; onlyId?: string; onDelete: (id: string) => void; onOpen: (id: string) => void; onAdd: () => void;
+  onRename: (cur: string, next: string) => void;
 }) {
   const del = useConfirmDelete();
   const setPair = (pi: number): SetPair => fn =>
@@ -636,7 +634,9 @@ function PairEditor({ doc, edit, chars, onlyId, onDelete, onOpen, onAdd }: {
           <button type="button" className="btn btn-ghost cx-mini"
             onClick={() => del.ask(`「${p.name || p.id}」 페어를 삭제할까요?`, () => onDelete(p.id))}>이 페어 삭제</button>
         </div>
-        <PairEditor1 key={p.id} pair={p} setPair={setPair(pi)} chars={chars} />
+        <SlugField base="/pair/" id={p.id} taken={doc.pairs.filter(x => x.id !== p.id).map(x => x.id)}
+          hint="이 페어 화면의 주소예요 — 영문 소문자·숫자·하이픈만 쓸 수 있어요" onRename={n => onRename(p.id, n)} />
+        <PairEditor1 pair={p} setPair={setPair(pi)} chars={chars} />
         {del.element}
       </div>
     );
@@ -682,7 +682,10 @@ function PairInner() {
   const toast = useToast();
   const router = useRouter();
   const sp = useSearchParams();
-  const pid = sp.get('p') ?? '';
+  const params = useParams<{ id?: string }>();
+  // /pair/주소 — 예전 /pair?p=주소 도 그대로 열린다
+  let pid = sp.get('p') ?? '';
+  if (params?.id) { try { pid = decodeURIComponent(params.id); } catch { pid = params.id; } }
   const [doc, save, loaded] = usePair();
   const [oc] = useOc();
   const [mode, setMode] = useState<Mode>(null);
@@ -692,21 +695,28 @@ function PairInner() {
 
   const pair = pid ? doc.pairs.find(p => p.id === pid) : undefined;
   const clone = () => JSON.parse(JSON.stringify(doc)) as PairDoc;
-  const editAll = () => { setDraft(clone()); setMode({ kind: 'all' }); };
-  const editOne = (id: string) => { setDraft(clone()); setMode({ kind: 'one', id, back: 'view' }); };
+  const begin = (d: PairDoc, m: Mode) => { setDraft(d); setMode(m); };
+  const editAll = () => begin(clone(), { kind: 'all' });
+  const editOne = (id: string) => begin(clone(), { kind: 'one', id, back: 'view' });
   /** 새 페어 — SAVE를 눌러야 실제로 생기고, CANCEL하면 없던 일이 된다 */
   const addPair = (back: 'all' | 'view') => {
     const base = mode ? draft : clone();
     const id = uniqueId('pair', base.pairs.map(x => x.id));
-    setDraft({ ...base, pairs: [...base.pairs, blankPair(id)] });
-    setMode({ kind: 'one', id, back });
+    const next = { ...base, pairs: [...base.pairs, blankPair(id)] };
+    if (mode) { setDraft(next); setMode({ kind: 'one', id, back }); } else begin(next, { kind: 'one', id, back });
+  };
+  /** 페이지 주소 바꾸기 */
+  const rename = (cur: string, next: string) => {
+    setDraft(d => ({ ...d, pairs: d.pairs.map(p => (p.id === cur ? { ...p, id: next } : p)) }));
+    setMode(m => (m && m.kind === 'one' && m.id === cur ? { ...m, id: next } : m));
   };
   const done = () => {
     const m = mode;
     save(draft);
     setMode(null);
     toast('저장되었습니다');
-    if (m && m.kind === 'one' && m.back === 'view') router.push(`/pair?p=${encodeURIComponent(m.id)}`);
+    if (m && m.kind === 'one' && m.back === 'view') router.push(`/pair/${encodeURIComponent(m.id)}`);
+    else if (m && m.kind === 'all' && pid && !draft.pairs.some(p => p.id === pid)) router.push('/pair');
   };
   const removeOne = (id: string) => {
     const next = { ...draft, pairs: draft.pairs.filter(p => p.id !== id) };
@@ -730,17 +740,23 @@ function PairInner() {
 
   return (
     <section className="page">
-      <div className="page-head">
+      {/* 제목은 오른쪽, 버튼은 왼쪽 — 프로필에서는 뒤로가기 버튼 옆에 수정 버튼이 있다 */}
+      <div className="page-head cx-head">
         <PageTitle>PAIR</PageTitle>
         <EditableDesc k="pair-desc" def="Couples & Pairs" />
-        {isAdmin && (
+        {(mode || pair || isAdmin) && (
           <div className="head-actions">
             {mode ? actions : pair ? (
-              <button className="btn btn-dark" onClick={() => editOne(pair.id)}>✎ 이 페어 수정</button>
+              <>
+                <NavLink className="cx-back" href="/pair" title="목록으로">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                </NavLink>
+                {isAdmin && <button className="btn btn-dark" onClick={() => editOne(pair.id)}>✎ 이 페어 수정</button>}
+              </>
             ) : (
               <>
-                <button className="btn btn-ghost" onClick={() => addPair('view')}>＋ 페어 추가</button>
                 <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
+                <button className="btn btn-ghost" onClick={() => addPair('view')}>＋ 페어 추가</button>
               </>
             )}
           </div>
@@ -750,8 +766,8 @@ function PairInner() {
       {loaded && (mode
         ? (
           <>
-            <PairEditor key={mode.kind === 'one' ? mode.id : 'all'} doc={draft} edit={edit} chars={oc.chars}
-              onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne}
+            <PairEditor key={mode.kind} doc={draft} edit={edit} chars={oc.chars}
+              onlyId={mode.kind === 'one' ? mode.id : undefined} onDelete={removeOne} onRename={rename}
               onOpen={id => setMode({ kind: 'one', id, back: 'all' })} onAdd={() => addPair('all')} />
             <div className="ed-bar">
               <span>{mode.kind === 'one' ? '이 페어를 수정하는 중 — SAVE를 눌러야 저장돼요' : '목록을 편집하는 중 — SAVE를 눌러야 저장돼요'}</span>

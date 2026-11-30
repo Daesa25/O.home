@@ -18,6 +18,7 @@ import { pushNotif } from '@/lib/notifStore';
 import { useMenuSettings, MenuPerm } from '@/lib/menuStore';
 import { GuestIdBar } from '@/components/ui/GuestId';
 import { fileDrop } from '@/lib/dnd';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 const PAGE_SIZE = 4;
 const FOLD_LABEL = { spoiler: '스포일러', adult: '수위 주의' };
@@ -219,6 +220,18 @@ function RoadviewPageInner() {
     toast(`${padNo(it.no)} 업로드되었습니다`);
   };
 
+  /** 이미지 주소로 올리기 — 저장소에 복사하지 않고 주소만 저장한다 */
+  const uploadUrls = (urlsIn: string[]) => {
+    const made: RoadItem[] = urlsIn.map((u, i) => ({
+      id: newId(), title: '', author: user!.nickname, authorId: user!.id,
+      date: new Date().toISOString(), imgId: u, ph: '', ratio: 'auto',
+      fold: null, comments: [],
+      no: (nextNo ?? 0) + i,
+    } as RoadItem));
+    setItems([...made.reverse(), ...items]);
+    toast(made.length > 1 ? `${made.length}장이 업로드되었습니다` : `${padNo(made[0].no)} 업로드되었습니다`);
+  };
+
   const addComment = (id: string, text: string, guest?: { name: string }, parentId?: string) => {
     // 게스트 댓글 (방문자 권한, v1.9) — 닉네임만, authorId는 빈 값. parentId가 있으면 대댓글 (v2.0)
     const base = { id: newId(), text, date: new Date().toISOString(), target: 'road' as const, targetId: id, parentId };
@@ -290,6 +303,7 @@ function RoadviewPageInner() {
                 onChange={e => { upload(e.target.files?.[0]); e.target.value = ''; }} />
               <button className="btn btn-dark" onClick={() => fileRef.current?.click()}
                 {...fileDrop(fl => upload(fl[0]))}>↑ UPLOAD</button>
+              <ImgUrlButton multiple label="주소로 UPLOAD" className="btn btn-ghost" style={{ padding: '8px 14px', fontSize: 12 }} onAdd={uploadUrls} />
             </>
           )}
           <SearchBar onSearch={setQ} />

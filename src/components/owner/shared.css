@@ -151,3 +151,20 @@ a.rel-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0, 
   .ed-grid, .ed-two { grid-template-columns: minmax(0, 1fr); }
   .ed-bar { border-radius: 16px; flex-wrap: wrap; }
 }
+
+/* ==========================================================
+   머리글 — 제목은 오른쪽, 버튼은 왼쪽 (OC · Pair · Owner)
+   .page-head 는 「제목 칸 + 오른쪽 아래 버튼」 격자라서 순서를 뒤집는다
+   ========================================================== */
+.page-head.cx-head { grid-template-columns: auto minmax(0, 1fr); }
+.page-head.cx-head h1, .page-head.cx-head p, .page-head.cx-head .desc-edit { grid-column: 2; text-align: right; justify-self: end; }
+.page-head.cx-head .head-actions { position: static; grid-column: 1; grid-row: 1 / span 2; align-self: end; justify-self: start; flex-wrap: wrap; }
+.cx-back { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 1px dashed var(--line-dark, var(--line)); border-radius: 50%; background: var(--panel-solid, #fff); color: var(--sub); cursor: var(--cur-pointer, pointer); transition: color .2s, border-color .2s, transform .2s; }
+.cx-back svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cx-back:hover { color: var(--ink); border-color: var(--accent); transform: translateX(-2px); }
+.cx-actionrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+@media (max-width: 860px) {
+  .page-head.cx-head { grid-template-columns: minmax(0, 1fr); }
+  .page-head.cx-head h1, .page-head.cx-head p, .page-head.cx-head .desc-edit { grid-column: 1; text-align: left; justify-self: start; }
+  .page-head.cx-head .head-actions { grid-column: 1; grid-row: auto; margin-top: 10px; }
+}

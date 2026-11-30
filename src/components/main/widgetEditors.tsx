@@ -13,6 +13,7 @@ import { normalizeInternalLink } from '@/lib/link';
 import { KSelect } from '@/components/ui/Kit';
 import { ColorField } from '@/components/ui/ColorField';
 import { useFonts } from '@/lib/fontStore';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 /* ---------- MEMO · 자유 텍스트 — settings.text (+ freetext: 폰트·크기·색·정렬, v1.9) ---------- */
 export function TextSettingEditor({ conf }: { conf: WidgetConf }) {
@@ -266,6 +267,16 @@ export function DecoEditor({ conf, onClose }: { conf: WidgetConf; onClose?: () =
           </div>
         )
         : <DragList items={slides} keyOf={sl => sl.id} onReorder={setSlides} render={row} />}
+      {/* 이미지 주소로 넣기 — 저장소에 복사하지 않고 주소만 저장한다 */}
+      <div>
+        <ImgUrlButton multiple style={{ padding: '4px 11px', fontSize: 10.5 }}
+          onAdd={us => {
+            const added: DecoSlide[] = us.map((u, i) => ({ id: `d${Date.now().toString(36)}-${slides.length + i}`, imgId: u }));
+            setSlides([...slides, ...added]);
+            if (added.length === 1 && fit === 'cover') setCropFor(added[0].id);
+            toast(added.length > 1 ? `이미지 ${added.length}장이 추가되었습니다` : '이미지가 추가되었습니다 — 위치를 조정해 주세요');
+          }} />
+      </div>
 
       {/* 표시 방식 (v1.9 사용자 요청) — 꽉 채움(위젯을 채우고 잘릴 수 있음) / 비율 유지(안 잘림, 여백 생길 수 있음) */}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -395,6 +406,8 @@ export function BannerEditor({ conf, onSaved, onClose }: {
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {/* 풀주소를 붙여넣어도 사이트 오리진을 떼고 /rels/… 상대경로로 (v1.9) */}
           <KInput placeholder="링크 (선택)" value={d.link} onChange={e => patch(d.id, { link: normalizeInternalLink(e.target.value) })} />
+          <ImgUrlButton style={{ padding: '4px 9px', fontSize: 10, whiteSpace: 'nowrap' }}
+            onAdd={us => { patch(d.id, { file: undefined, localUrl: undefined, imgId: us[0], crop: undefined }); setCropFor(d.id); }} />
           {(d.localUrl || d.imgId) && (
             <>
               <button className="btn btn-ghost" style={{ padding: '4px 9px', fontSize: 10, whiteSpace: 'nowrap' }}

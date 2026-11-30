@@ -20,6 +20,7 @@ import { fileDrop } from '@/lib/dnd';
 import { isValidSlug, slugify } from '@/lib/link';
 import { useToast } from '@/components/ui/Toast';
 import { Lightbox } from '@/components/ui/Lightbox';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 interface SpecRow { id: string; label: string; value: string }
 interface ColorRow extends ColorChip { id: string }
@@ -80,6 +81,15 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
     const items = Array.from(list).map(f => ({ id: newId(), url: URL.createObjectURL(f), file: f }));
     setArts(prev => {
       if (prev.length === 0) { setThumbCrop(undefined); setCropOpen(true); } // 첫 장 → 썸네일 크롭 (6.1)
+      return [...prev, ...items];
+    });
+  };
+
+  /** 이미지 주소로 아트 추가 — 올린 파일과 달리 저장소에 복사하지 않고 주소만 저장한다 */
+  const addArtUrls = (urls: string[]) => {
+    const items = urls.map(u => ({ id: newId(), url: u, ref: u }));
+    setArts(prev => {
+      if (prev.length === 0) { setThumbCrop(undefined); setCropOpen(true); }
       return [...prev, ...items];
     });
   };
@@ -184,11 +194,14 @@ export function CharEditForm({ initial, onSave, onCancel, auMode, existingIds }:
         )}
         <input id="chArtsF" type="file" accept="image/*" multiple style={{ display: 'none' }}
           onChange={e => { addArts(e.target.files); e.target.value = ''; }} />
-        <button className="btn btn-ghost" style={addBtn}
-          onClick={() => document.getElementById('chArtsF')?.click()}
-          {...fileDrop(fl => addArts(fl))}>
-          ＋ ADD ART {arts.length === 0 && '(첫 장 등록 시 썸네일 크롭 지정)'}
-        </button>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <button className="btn btn-ghost" style={addBtn}
+            onClick={() => document.getElementById('chArtsF')?.click()}
+            {...fileDrop(fl => addArts(fl))}>
+            ＋ ADD ART {arts.length === 0 && '(첫 장 등록 시 썸네일 크롭 지정)'}
+          </button>
+          <ImgUrlButton multiple style={addBtn} onAdd={addArtUrls} />
+        </div>
 
         {/* 기본 정보 스펙 */}
         <label className="k-label" style={{ margin: 0 }}>기본 정보 항목</label>

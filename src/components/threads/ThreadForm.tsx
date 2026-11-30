@@ -10,6 +10,7 @@ import { putBlob, useBlobUrl } from '@/lib/blobStore';
 import { CropEditor, CropImg, CropValue } from '@/components/ui/CropEditor';
 import { KInput, KSelect, KLabel } from '@/components/ui/Kit';
 import { useToast } from '@/components/ui/Toast';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 const PHS = ['cool', 'warm', 'pale', 'red'];
 
@@ -44,6 +45,7 @@ export function ThreadForm({ editId }: { editId?: string }) {
   // 포스터 (3:4) — 업로드 즉시 크롭 에디터 자동 오픈, 원본 무손실
   const [poster, setPoster] = useState<File | null>(null);
   const [posterUrl, setPosterUrl] = useState('');
+  const [posterAddr, setPosterAddr] = useState('');   // 주소로 넣은 포스터 (파일이 아니라 주소 그대로 저장)
   const [crop, setCrop] = useState<CropValue | undefined>(orig?.posterCrop);
   const [cropOpen, setCropOpen] = useState(false);
   const posterRef = useRef<HTMLInputElement>(null);
@@ -67,7 +69,7 @@ export function ThreadForm({ editId }: { editId?: string }) {
 
   const save = async () => {
     if (!title.trim()) { toast('작품명을 입력해 주세요'); return; }
-    const posterId = poster ? await putBlob(poster) : orig?.posterId;
+    const posterId = poster ? await putBlob(poster) : (posterAddr || orig?.posterId);
     if (orig) {
       setWorks(works.map(w => w.id === orig.id ? {
         ...w,
@@ -148,13 +150,17 @@ export function ThreadForm({ editId }: { editId?: string }) {
               <input ref={posterRef} type="file" accept="image/*" style={{ display: 'none' }}
                 onChange={e => {
                   const f = e.target.files?.[0];
-                  if (f) { setPoster(f); setPosterUrl(URL.createObjectURL(f)); setCrop(undefined); setCropOpen(true); }
+                  if (f) { setPoster(f); setPosterAddr(''); setPosterUrl(URL.createObjectURL(f)); setCrop(undefined); setCropOpen(true); }
                   e.target.value = '';
                 }} />
-              {previewUrl && (
-                <button className="btn btn-ghost" style={{ padding: '5px 11px', fontSize: 11 }}
-                  onClick={() => setCropOpen(true)}>✂ 위치·확대 조정</button>
-              )}
+              <div style={{ display: 'grid', gap: 6, justifyItems: 'start' }}>
+                <ImgUrlButton style={{ padding: '5px 11px', fontSize: 11 }}
+                  onAdd={urls => { setPoster(null); setPosterAddr(urls[0]); setPosterUrl(urls[0]); setCrop(undefined); setCropOpen(true); }} />
+                {previewUrl && (
+                  <button className="btn btn-ghost" style={{ padding: '5px 11px', fontSize: 11 }}
+                    onClick={() => setCropOpen(true)}>✂ 위치·확대 조정</button>
+                )}
+              </div>
             </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>

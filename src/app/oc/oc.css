@@ -37,9 +37,10 @@
 .oc-pf {
   position: relative;
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr) 620px;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 560px);
   grid-template-rows: minmax(0, 1fr);
-  height: 880px;
+  /* 화면 높이에 맞춰 줄어든다 — 세로로 넘쳐서 스크롤하지 않게 (최대 880px) */
+  height: clamp(560px, calc(100vh - 215px), 880px);
   border-radius: calc(var(--radius) * 2);
   overflow: hidden;
   background: var(--cx-bg);
@@ -47,6 +48,8 @@
   box-shadow: var(--sh-md);
   animation: ocFade .45s ease both;
 }
+/* 버전 버튼이 없으면 첫 칸을 뒤로가기 버튼 폭만 남긴다 → 스탠딩이 「뒤로가기 버튼 ~ 오른쪽 글자」 사이 가운데에 놓인다 */
+.oc-pf.no-var { grid-template-columns: 84px minmax(0, 1fr) minmax(0, 560px); }
 @keyframes ocFade { from { opacity: 0; } to { opacity: 1; } }
 
 /* 뒤에 옅게 깔리는 스탠딩 */
@@ -65,9 +68,12 @@
 @keyframes ocBgIn { from { opacity: 0; } to { opacity: var(--bg-op, .12); } }
 
 /* 목록으로 돌아가는 동그란 버튼 */
-.oc-back { position: absolute; left: 30px; top: 30px; z-index: 6; display: grid; place-items: center; width: 48px; height: 48px; border: 1px dashed var(--cx-line); border-radius: 50%; background: color-mix(in srgb, var(--cx-card) 75%, transparent); color: var(--cx-sub); transition: color .2s, border-color .2s, transform .2s; }
+.oc-topbar { position: absolute; left: 30px; top: 30px; z-index: 6; display: flex; align-items: center; gap: 10px; }
+.oc-back { display: grid; place-items: center; width: 48px; height: 48px; border: 1px dashed var(--cx-line); border-radius: 50%; background: color-mix(in srgb, var(--cx-card) 75%, transparent); color: var(--cx-sub); transition: color .2s, border-color .2s, transform .2s; }
 .oc-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .oc-back:hover { color: var(--cx-ink); border-color: var(--cx-accent); transform: translateX(-2px); }
+.oc-edit { height: 36px; padding: 0 16px; border-radius: 999px; background: var(--cx-ink); color: #fff; font-size: calc(12px * var(--fs, 1)); font-weight: 700; cursor: var(--cur-pointer, pointer); transition: background .2s, transform .2s; }
+.oc-edit:hover { background: var(--cx-accent); transform: translateY(-1px); }
 
 /* 버전(의상·AU) 버튼 */
 .oc-variants { grid-column: 1; grid-row: 1; position: relative; z-index: 4; align-self: center; display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0 0 0 30px; list-style: none; }
@@ -90,12 +96,12 @@
 .oc-stand-ph { width: min(400px, 100%); height: min(760px, 100%); display: grid; place-items: center; margin-bottom: 20px; border: 1px dashed var(--cx-line); border-radius: 160px 160px 24px 24px; font-size: 12px; letter-spacing: .3em; color: var(--cx-sub); }
 
 /* 오른쪽 정보 */
-.oc-panel { grid-column: 3; grid-row: 1; position: relative; z-index: 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 60px 44px 32px 0; animation: ocPanel .55s ease both; }
+.oc-panel { grid-column: 3; grid-row: 1; position: relative; z-index: 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 56px 36px 28px 0; animation: ocPanel .55s ease both; }
 @keyframes ocPanel { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
 .oc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
 .oc-headtext { min-width: 0; }
 .oc-tag { font-size: calc(13px * var(--fs, 1)); font-weight: 500; letter-spacing: .08em; color: var(--cx-sub); }
-.oc-name { margin-top: 8px; font-size: calc(54px * var(--fs, 1)); font-weight: 800; line-height: 1.05; letter-spacing: -.03em; color: var(--cx-title); }
+.oc-name { margin-top: 8px; font-size: calc(46px * var(--fs, 1)); font-weight: 800; line-height: 1.05; letter-spacing: -.03em; color: var(--cx-title); }
 .oc-en { margin-top: 8px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; letter-spacing: .3em; color: var(--cx-sub); }
 .oc-subtitle { margin-top: 16px; font-size: calc(17px * var(--fs, 1)); font-weight: 700; color: var(--cx-ink); }
 .oc-desc { margin-top: 8px; font-size: calc(13.5px * var(--fs, 1)); line-height: 1.7; white-space: pre-line; color: var(--cx-sub); }
@@ -129,7 +135,8 @@
 @media (max-width: 1000px) {
   .oc-pf { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; padding-top: 70px; }
   .oc-variants, .oc-stand, .oc-panel { grid-column: 1; grid-row: auto; }
-  .oc-back { left: 18px; top: 18px; }
+  .oc-topbar { left: 18px; top: 18px; }
+  .oc-pf.no-var { grid-template-columns: minmax(0, 1fr); }
   .oc-body { overflow: visible; }
   .oc-variants { flex-direction: row; flex-wrap: wrap; align-self: auto; padding: 22px 22px 0; }
   .oc-variants::before { display: none; }

@@ -16,6 +16,7 @@ import { KInput, KSelect, KDate, KTextarea } from '@/components/ui/Kit';
 import { ColorField } from '@/components/ui/ColorField';
 import { CropEditor, CropImg, CropValue } from '@/components/ui/CropEditor';
 import { useToast } from '@/components/ui/Toast';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 /** 로그 렌더 프레임 — 대형 문서도 안정적으로 로드되도록 srcdoc 대신 Blob URL 사용 */
 function LogFrame({ frameRef, html, title, onFrameLoad }: {
@@ -116,6 +117,7 @@ export default function TrpgDetailPage() {
   // 썸네일 교체
   const [thumbMode, setThumbMode] = useState<'keep' | 'image' | 'color'>('keep');
   const [eThumb, setEThumb] = useState<File | null>(null);
+  const [eThumbAddr, setEThumbAddr] = useState('');   // 주소로 넣은 썸네일 (파일이 아니라 주소 그대로 저장)
   const [eThumbUrl, setEThumbUrl] = useState('');
   const [eThumbCrop, setEThumbCrop] = useState<CropValue | undefined>(undefined);
   const curThumbUrl = useBlobUrl(l?.thumbId);   // 「현재 유지」로 위치만 조정할 때의 원본
@@ -139,8 +141,8 @@ export default function TrpgDetailPage() {
     }
     // 썸네일 교체 준비
     let thumbPatch: Partial<TrpgLog> = {};
-    if (thumbMode === 'image' && eThumb) {
-      thumbPatch = { thumbId: await putBlob(eThumb), thumbCrop: eThumbCrop, thumbColor: undefined };
+    if (thumbMode === 'image' && (eThumb || eThumbAddr)) {
+      thumbPatch = { thumbId: eThumb ? await putBlob(eThumb) : eThumbAddr, thumbCrop: eThumbCrop, thumbColor: undefined };
     } else if (thumbMode === 'keep' && l?.thumbId) {
       // 이미지는 그대로 두고 위치·확대만 바꾼 경우 (사용자 요청)
       thumbPatch = { thumbCrop: eThumbCrop };
@@ -457,13 +459,13 @@ html,body{margin:0!important;padding:0!important;height:auto!important;min-heigh
           <label className="k-label" style={{ margin: '4px 0 0' }}>썸네일</label>
           <div className="mini-seg" style={{ justifySelf: 'start' }}>
             <button className={thumbMode === 'keep' ? 'on' : ''} onClick={() => setThumbMode('keep')}>현재 유지</button>
-            <button className={thumbMode === 'image' ? 'on' : ''} onClick={() => { setThumbMode('image'); if (!eThumb) eThumbRef.current?.click(); }}>이미지 교체</button>
+            <button className={thumbMode === 'image' ? 'on' : ''} onClick={() => { setThumbMode('image'); if (!eThumb && !eThumbAddr) eThumbRef.current?.click(); }}>이미지 교체</button>
             <button className={thumbMode === 'color' ? 'on' : ''} onClick={() => setThumbMode('color')}>색으로 교체</button>
           </div>
           <input ref={eThumbRef} type="file" accept="image/*" style={{ display: 'none' }}
             onChange={ev => {
               const f = ev.target.files?.[0];
-              if (f) { setEThumb(f); setEThumbUrl(URL.createObjectURL(f)); setEThumbCrop(undefined); setECropOpen(true); }
+              if (f) { setEThumb(f); setEThumbAddr(''); setEThumbUrl(URL.createObjectURL(f)); setEThumbCrop(undefined); setECropOpen(true); }
               ev.target.value = '';
             }} />
           {thumbMode === 'image' && (
@@ -476,7 +478,9 @@ html,body{margin:0!important;padding:0!important;height:auto!important;min-heigh
                 onClick={() => eThumbRef.current?.click()}>
                 {eThumbUrl && <CropImg src={eThumbUrl} crop={eThumbCrop} />}
               </div>
-              {eThumb && (
+              <ImgUrlButton style={{ padding: '5px 11px', fontSize: 11 }}
+                onAdd={urls => { setEThumb(null); setEThumbAddr(urls[0]); setEThumbUrl(urls[0]); setEThumbCrop(undefined); setECropOpen(true); }} />
+              {(eThumb || eThumbAddr) && (
                 <button className="btn btn-ghost" style={{ padding: '5px 11px', fontSize: 11 }}
                   onClick={() => setECropOpen(true)}>✂ 위치·확대 조정</button>
               )}

@@ -21,6 +21,7 @@ import { useMainStore } from '@/lib/mainStore';
 import { mergeOrder } from '@/lib/cardSort';
 import { DragList } from '@/components/ui/DragList';
 import { OrderMenu, orderNoOf, moveToOrder } from '@/components/ui/OrderMenu';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 function TrpgPageInner() {
   const router = useRouter();
@@ -69,6 +70,7 @@ function TrpgPageInner() {
   const fileRef = useRef<HTMLInputElement>(null);
   // 썸네일 (선택) — 이미지 또는 단색/그라데이션 (v1.9 사용자 요청)
   const [nThumb, setNThumb] = useState<File | null>(null);
+  const [nThumbAddr, setNThumbAddr] = useState('');   // 주소로 넣은 썸네일 (파일이 아니라 주소 그대로 저장)
   const [nThumbUrl, setNThumbUrl] = useState('');
   const [nColorMode, setNColorMode] = useState<'grad' | 'solid'>('grad');
   const [nThumbCrop, setNThumbCrop] = useState<CropValue | undefined>(undefined);
@@ -200,9 +202,9 @@ function TrpgPageInner() {
       password: nPw.trim() || undefined,
       listHidden: nListHidden,
       // 썸네일: 이미지(선택) 또는 단색/그라데이션
-      thumbId: nThumb ? await putBlob(nThumb) : undefined,
-      thumbCrop: nThumb ? nThumbCrop : undefined,
-      thumbColor: nThumb ? undefined : { c1: nC1, c2: nColorMode === 'grad' ? nC2 : undefined },
+      thumbId: nThumb ? await putBlob(nThumb) : (nThumbAddr || undefined),
+      thumbCrop: (nThumb || nThumbAddr) ? nThumbCrop : undefined,
+      thumbColor: (nThumb || nThumbAddr) ? undefined : { c1: nC1, c2: nColorMode === 'grad' ? nC2 : undefined },
     };
     // 본문·원본 파일은 별도 문서로 (v2.0) — 목록 문서(log)와 같은 곳에 있으면 나만보기여도
     // 목록에 뜨는 순간 함께 새어 나간다. 이 문서의 열람 권한은 로그의 실제 visibility를 그대로 따른다
@@ -223,7 +225,7 @@ function TrpgPageInner() {
     setBodies([...bodies, body]);
     setAddOpen(false);
     setNNo(''); setNVis('public'); setNPw(''); setNListHidden(false); setNTitle(''); setNCatch(''); setNWriter(''); setNWith(''); setNBody(''); setNFileName(''); setNDate(''); setNFile(null);
-    setNThumb(null); setNThumbUrl(''); setNThumbCrop(undefined);
+    setNThumb(null); setNThumbAddr(''); setNThumbUrl(''); setNThumbCrop(undefined);
     toast(nFile ? '로그가 등록되었습니다 — 원본 파일도 보관됩니다' : '로그가 등록되었습니다');
   };
 
@@ -420,15 +422,17 @@ function TrpgPageInner() {
             <input ref={thumbRef} type="file" accept="image/*" style={{ display: 'none' }}
               onChange={e => {
                 const f = e.target.files?.[0];
-                if (f) { setNThumb(f); setNThumbUrl(URL.createObjectURL(f)); setNThumbCrop(undefined); setCropOpen(true); }
+                if (f) { setNThumb(f); setNThumbAddr(''); setNThumbUrl(URL.createObjectURL(f)); setNThumbCrop(undefined); setCropOpen(true); }
                 e.target.value = '';
               }} />
-            {nThumb ? (
+            <ImgUrlButton style={{ padding: '5px 11px', fontSize: 11 }}
+              onAdd={urls => { setNThumb(null); setNThumbAddr(urls[0]); setNThumbUrl(urls[0]); setNThumbCrop(undefined); setCropOpen(true); }} />
+            {(nThumb || nThumbAddr) ? (
               <div style={{ display: 'flex', gap: 6 }}>
                 <button className="btn btn-ghost" style={{ padding: '5px 11px', fontSize: 11 }}
                   onClick={() => setCropOpen(true)}>✂ 위치·확대 조정</button>
                 <button className="btn btn-ghost" style={{ padding: '5px 11px', fontSize: 11 }}
-                  onClick={() => { setNThumb(null); setNThumbUrl(''); setNThumbCrop(undefined); }}>이미지 제거 → 색으로</button>
+                  onClick={() => { setNThumb(null); setNThumbAddr(''); setNThumbUrl(''); setNThumbCrop(undefined); }}>이미지 제거 → 색으로</button>
               </div>
             ) : (
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

@@ -16,6 +16,7 @@ import { RichEditor } from '@/components/ui/RichEditor';
 import { useConfirmDelete } from '@/components/ui/Modal';
 import { fileDrop } from '@/lib/dnd';
 import { useToast } from '@/components/ui/Toast';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 export interface CommFormValue {
   name: string; sub: string; badgeId: string;
@@ -154,9 +155,18 @@ export function CommForm({ initial, settings, onSave, onCancel }: {
         )}
         <input id="cmArtsF" type="file" accept="image/*" multiple style={{ display: 'none' }}
           onChange={e => { addArts(e.target.files); e.target.value = ''; }} />
-        <button className="btn btn-ghost" style={{ padding: '5px 12px', fontSize: 11, justifySelf: 'center' }}
-          onClick={() => document.getElementById('cmArtsF')?.click()}
-          {...fileDrop(fl => addArts(fl))}>＋ ADD IMAGE</button>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <button className="btn btn-ghost" style={{ padding: '5px 12px', fontSize: 11 }}
+            onClick={() => document.getElementById('cmArtsF')?.click()}
+            {...fileDrop(fl => addArts(fl))}>＋ ADD IMAGE</button>
+          <ImgUrlButton multiple onAdd={urls => {
+            const items = urls.map(u => ({ id: newId(), url: u, ref: u }));
+            setArts(prev => {
+              if (prev.length === 0) { setThumbCrop(undefined); setCropOpen(true); }
+              return [...prev, ...items];
+            });
+          }} />
+        </div>
 
         <label className="k-label" style={{ margin: '4px 0 0' }}>
           커미션 설명 <span style={{ fontWeight: 400, color: 'var(--faint)' }}>— 문단 사이 어디든 이미지 삽입 가능 · 스크립트 불허</span>

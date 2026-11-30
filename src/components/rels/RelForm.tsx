@@ -17,6 +17,7 @@ import { Lightbox } from '@/components/ui/Lightbox';
 import { useConfirmDelete } from '@/components/ui/Modal';
 import { fileDrop } from '@/lib/dnd';
 import { useToast } from '@/components/ui/Toast';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 export interface RelFormValue {
   slug?: string;             // 페이지 주소 /rels/{slug} (v1.9 — 신규 등록 시, 비우면 자동 id)
@@ -191,6 +192,7 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
   const [headerFile, setHeaderFile] = useState<File | null>(null);
   const [headerUrl, setHeaderUrl] = useState('');
   const [headerRemoved, setHeaderRemoved] = useState(false);
+  const [headerRef, setHeaderRef] = useState('');   // 주소로 넣은 헤더 이미지 (파일이 아니라 주소 그대로 저장)
   // AU 편집 모드 — 그 AU의 헤더만 시작점 (base 것을 복사해오지 않음, v1.9 AU별 완전 분리)
   const initHeaderId = auObj ? (auObj.headerImgId ?? undefined) : initial?.headerImgId;
   const initHeaderCrop = auObj ? auObj.headerCrop : initial?.headerCrop;
@@ -300,6 +302,15 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
     });
   };
 
+  /** 이미지 주소로 아트 추가 — 저장소에 복사하지 않고 주소만 저장한다 */
+  const addArtUrls = (urls: string[]) => {
+    const items = urls.map(u => ({ id: newId(), url: u, ref: u }));
+    setArts(prev => {
+      if (prev.length === 0) { setThumbCrop(undefined); setCropOpen(true); }
+      return [...prev, ...items];
+    });
+  };
+
   const save = async () => {
     if (!name.trim()) { toast('자관 이름을 입력해 주세요'); return; }
     // 페이지 주소 (v1.9 / 수정도 가능 v2.0) — 유효성·중복 검사
@@ -316,7 +327,7 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
       kind, visibility, fontId, bodyFontId,
       arts: artIds,
       thumbCrop,
-      headerImgId: headerFile ? await putBlob(headerFile) : (headerRemoved ? undefined : initHeaderId),
+      headerImgId: headerFile ? await putBlob(headerFile) : (headerRef || (headerRemoved ? undefined : initHeaderId)),
       headerCrop: headerRemoved ? undefined : headerCrop,
       headerRemoved,
       themeFollow,
@@ -445,11 +456,14 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
         )}
         <input id="relArtsF" type="file" accept="image/*" multiple style={{ display: 'none' }}
           onChange={e => { addArts(e.target.files); e.target.value = ''; }} />
-        <button className="btn btn-ghost" style={{ padding: '5px 12px', fontSize: 11, justifySelf: 'center' }}
-          onClick={() => document.getElementById('relArtsF')?.click()}
-          {...fileDrop(fl => addArts(fl))}>
-          ＋ ADD ART {arts.length === 0 && '(첫 장 등록 시 썸네일 크롭 지정)'}
-        </button>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <button className="btn btn-ghost" style={{ padding: '5px 12px', fontSize: 11 }}
+            onClick={() => document.getElementById('relArtsF')?.click()}
+            {...fileDrop(fl => addArts(fl))}>
+            ＋ ADD ART {arts.length === 0 && '(첫 장 등록 시 썸네일 크롭 지정)'}
+          </button>
+          <ImgUrlButton multiple onAdd={addArtUrls} />
+        </div>
 
         {/* 전신 이미지 (v1.9) — 페어 좌/우 캐릭터, 미리보기에서 드래그=크기 · 클릭=앞으로 */}
         {pairMembers.length > 0 && (
@@ -474,6 +488,8 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
                           if (f) setFulls(o => ({ ...o, [m.charId]: { file: f, url: URL.createObjectURL(f) } }));
                         }} />
                     </label>
+                    <ImgUrlButton style={{ padding: '4px 10px', fontSize: 10.5 }}
+                      onAdd={urls => setFulls(o => ({ ...o, [m.charId]: { ref: urls[0], url: urls[0] } }))} />
                     {d && (
                       <span className="fx" onClick={() => del.ask(`${nm}의 전신 이미지를 삭제하시겠습니까?`, () => setFulls(o => {
                         const n = { ...o }; delete n[m.charId]; return n;
@@ -570,7 +586,7 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
             {...fileDrop(fl => {
               const hf = fl[0];
               if (hf) {
-                setHeaderFile(hf); setHeaderUrl(URL.createObjectURL(hf)); setHeaderRemoved(false);
+                setHeaderFile(hf); setHeaderRef(''); setHeaderUrl(URL.createObjectURL(hf)); setHeaderRemoved(false);
                 setHeaderCrop(undefined); setHeaderCropOpen(true);
               }
             })}>
@@ -588,10 +604,15 @@ export function RelForm({ initial, auId, myChars, memberNames, existingIds, onSa
             onChange={e => {
               const hf = e.target.files?.[0];
               if (hf) {
-                setHeaderFile(hf); setHeaderUrl(URL.createObjectURL(hf)); setHeaderRemoved(false);
+                setHeaderFile(hf); setHeaderRef(''); setHeaderUrl(URL.createObjectURL(hf)); setHeaderRemoved(false);
                 setHeaderCrop(undefined); setHeaderCropOpen(true);   // 업로드 즉시 위치 지정
               }
               e.target.value = '';
+            }} />
+          <ImgUrlButton style={{ padding: '4px 10px', fontSize: 10.5 }}
+            onAdd={urls => {
+              setHeaderFile(null); setHeaderRef(urls[0]); setHeaderUrl(urls[0]); setHeaderRemoved(false);
+              setHeaderCrop(undefined); setHeaderCropOpen(true);
             }} />
           {(headerUrl || (!headerRemoved && initHeaderId)) && (
             <>

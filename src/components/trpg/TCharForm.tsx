@@ -13,6 +13,7 @@ import { RichEditor } from '@/components/ui/RichEditor';
 import { DragList } from '@/components/ui/DragList';
 import { Modal, useConfirmDelete } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
 interface FaceDraft {
   id: string;
@@ -147,6 +148,30 @@ export function TCharForm({ editId }: { editId?: string }) {
     }
   };
 
+  /** 이미지 주소로 표정 추가 — 파일을 올리지 않고 주소만 저장한다 (크기 검사는 올린 파일과 똑같이) */
+  const addFaceUrls = async (urls: string[]) => {
+    const items: FaceDraft[] = [];
+    let base = imgMode === 'standing' ? await resolveBase() : null;
+    for (const u of urls) {
+      const d = await imgDims(u).catch(() => null);
+      if (!d) { toast(`이미지를 읽을 수 없습니다: ${u}`); continue; }
+      if (imgMode === 'standing') {
+        if (!base) { base = d; setStdDims(d); }
+        else if (d.w !== base.w || d.h !== base.h) {
+          toast(`크기가 달라 제외되었습니다: ${u} (기준 ${base.w}×${base.h})`);
+          continue;
+        }
+      }
+      items.push({ id: newId(), label: '', imgId: u, url: u, w: d.w, h: d.h });
+    }
+    if (items.length === 0) return;
+    setFaces(fs => [...fs, ...items]);
+    if (faces.length === 0) {
+      if (imgMode === 'standing') setSharedCropOpen(true);
+      else setCropFor(items[0]);
+    }
+  };
+
   const save = async () => {
     if (!name.trim()) { toast('이름을 입력해 주세요'); return; }
     const outFaces: TrpgFace[] = [];
@@ -235,6 +260,7 @@ export function TCharForm({ editId }: { editId?: string }) {
         </div>
         <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
           onChange={e => { addFaces(e.target.files); e.target.value = ''; }} />
+        <div style={{ margin: '-2px 0 8px' }}><ImgUrlButton multiple onAdd={addFaceUrls} /></div>
         <DragList items={faces} keyOf={f => f.id} onReorder={setFaces}
           render={(f, i) => (
             <div className="upfile-row" style={{ width: '100%' }}>

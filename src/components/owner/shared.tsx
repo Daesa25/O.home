@@ -9,6 +9,7 @@ import './shared.css';
 import { useBlobUrl, putBlob } from '@/lib/blobStore';
 import type { OwnerSection } from '@/lib/ownerStore';
 import { newId } from '@/lib/postStore';
+import { isValidSlug, slugify } from '@/lib/link';
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
 import { useConfirmDelete } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
@@ -247,6 +248,33 @@ export function ColorField({ label, value, onChange }: { label: string; value?: 
 }
 
 type Edit<T> = (fn: (v: T) => T) => void;
+
+/** 페이지 주소(예: /oc/주소) 바꾸기 — 영문 소문자·숫자·하이픈 1~40자, 같은 종류끼리 겹치면 안 된다 */
+export function SlugField({ base, id, taken, hint, onRename }: {
+  base: string; id: string; taken: string[]; hint?: string; onRename: (next: string) => void;
+}) {
+  const toast = useToast();
+  const [v, setV] = useState(id);
+  const same = v === id;
+  const apply = () => {
+    if (!v) { toast('주소를 입력해 주세요'); return; }
+    if (!isValidSlug(v)) { toast('주소는 영문 소문자·숫자·하이픈만 쓸 수 있습니다 (1~40자)'); return; }
+    if (taken.includes(v)) { toast('이미 사용 중인 주소입니다 — 다른 주소를 입력해 주세요'); return; }
+    onRename(v);
+    toast('주소가 바뀌었습니다 — SAVE를 눌러야 저장돼요');
+  };
+  return (
+    <div className="ed-card">
+      <div className="ed-card-h"><b>페이지 주소</b><span>{hint ?? '이 화면의 주소예요 — 영문 소문자·숫자·하이픈만 쓸 수 있어요'}</span></div>
+      <div className="cx-row">
+        <span className="cx-lb">{base}</span>
+        <KInput value={v} placeholder={id} onChange={e => setV(slugify(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') apply(); }} />
+        <button type="button" className="btn btn-dark cx-mini" disabled={same} onClick={apply}>주소 바꾸기</button>
+      </div>
+      {v && !same && taken.includes(v) && <p className="hint" style={{ margin: 0, color: 'var(--accent)' }}>이미 사용 중인 주소입니다</p>}
+    </div>
+  );
+}
 
 /** 라벨이 위에 붙는 입력 칸 — .ed-grid(2열) 안에서 쓴다. wide면 두 칸을 다 쓴다 */
 export function Fld({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
