@@ -26,7 +26,6 @@ import {
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { useConfirmDelete } from '@/components/ui/Modal';
-import { PageTitle, EditableDesc } from '@/components/ui/PageText';
 import { useToast } from '@/components/ui/Toast';
 
 /** 배열을 n칸으로 맞춘다 (클로즈업 이미지가 멤버 수보다 짧을 때 자리바꿈이 어긋나지 않게) */
@@ -230,7 +229,7 @@ function Portrait({ info, img }: { info: MemberInfo; img?: string }) {
     : <div className="pr-portrait">{inner}</div>;
 }
 
-function PairProfile({ pair, doc, chars }: { pair: Pair; doc: PairDoc; chars: OcChar[] }) {
+function PairProfile({ pair, doc, chars, actions }: { pair: Pair; doc: PairDoc; chars: OcChar[]; actions?: React.ReactNode }) {
   const [tab, setTab] = useState(0);          // 0 = 커버, 1~ = pair.tabs
   const [si, setSi] = useState(0);            // 스탠딩 버전
   const [lb, setLb] = useState<{ srcs: string[]; i: number } | null>(null);
@@ -300,11 +299,15 @@ function PairProfile({ pair, doc, chars }: { pair: Pair; doc: PairDoc; chars: Oc
         )}
       </div>
 
-      <nav className="pr-nav">
-        {[doc.coverTab || 'Cover', ...pair.tabs.map(x => x.name)].map((name, i) => (
-          <button key={i} type="button" className={`pr-nav-btn${i === tab ? ' is-active' : ''}`} onClick={() => setTab(i)}>{name}</button>
-        ))}
-      </nav>
+      <div className="pr-foot">
+        <div className="pr-foot-l">{actions}</div>
+        <nav className="pr-nav">
+          {[doc.coverTab || 'Cover', ...pair.tabs.map(x => x.name)].map((name, i) => (
+            <button key={i} type="button" className={`pr-nav-btn${i === tab ? ' is-active' : ''}`} onClick={() => setTab(i)}>{name}</button>
+          ))}
+        </nav>
+        <div />
+      </div>
       {lb && <Lightbox srcs={lb.srcs} index={lb.i} onClose={() => setLb(null)} />}
     </div>
   );
@@ -738,31 +741,20 @@ function PairInner() {
     </>
   );
 
-  return (
-    <section className="page">
-      {/* 제목은 오른쪽, 버튼은 왼쪽 — 프로필에서는 뒤로가기 버튼 옆에 수정 버튼이 있다 */}
-      <div className="page-head cx-head">
-        <PageTitle>PAIR</PageTitle>
-        <EditableDesc k="pair-desc" def="Couples & Pairs" />
-        {(mode || pair || isAdmin) && (
-          <div className="head-actions">
-            {mode ? actions : pair ? (
-              <>
-                <NavLink className="cx-back" href="/pair" title="목록으로">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-                </NavLink>
-                {isAdmin && <button className="btn btn-dark" onClick={() => editOne(pair.id)}>✎ 이 페어 수정</button>}
-              </>
-            ) : (
-              <>
-                <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
-                <button className="btn btn-ghost" onClick={() => addPair('view')}>＋ 페어 추가</button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+  const fit = !!pair && !mode;   // 페어 화면은 화면 높이에 딱 맞춰서 스크롤바가 생기지 않게 한다
 
+  const profileActions = pair && (
+    <>
+      <NavLink className="cx-back" href="/pair" title="목록으로">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </NavLink>
+      {isAdmin && <button className="btn btn-dark" onClick={() => editOne(pair.id)}>✎ 이 페어 수정</button>}
+    </>
+  );
+
+  return (
+    <section className={`page${fit ? ' cx-fit' : ''}`}>
+      {/* 제목·안내 문구는 두지 않는다 — 버튼(뒤로가기·수정, 목록 편집·추가)은 왼쪽 아래 */}
       {loaded && (mode
         ? (
           <>
@@ -775,7 +767,19 @@ function PairInner() {
             </div>
           </>
         )
-        : pair ? <PairProfile key={pair.id} pair={pair} doc={doc} chars={oc.chars} /> : <PairList doc={doc} chars={oc.chars} />)}
+        : pair
+          ? <PairProfile key={pair.id} pair={pair} doc={doc} chars={oc.chars} actions={profileActions} />
+          : (
+            <>
+              <PairList doc={doc} chars={oc.chars} />
+              {isAdmin && (
+                <div className="cx-actionrow cx-foot">
+                  <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
+                  <button className="btn btn-ghost" onClick={() => addPair('view')}>＋ 페어 추가</button>
+                </div>
+              )}
+            </>
+          ))}
     </section>
   );
 }

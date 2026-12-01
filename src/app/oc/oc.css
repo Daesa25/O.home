@@ -40,7 +40,7 @@
   grid-template-columns: 150px minmax(0, 1fr) minmax(0, 560px);
   grid-template-rows: minmax(0, 1fr);
   /* 화면 높이에 맞춰 줄어든다 — 세로로 넘쳐서 스크롤하지 않게 (최대 880px) */
-  height: clamp(560px, calc(100vh - 215px), 880px);
+  height: clamp(560px, calc(100vh - 170px), 880px);
   border-radius: calc(var(--radius) * 2);
   overflow: hidden;
   background: var(--cx-bg);
@@ -147,4 +147,9 @@
   .oc-panel { padding: 26px 22px 28px; }
   .oc-name { font-size: calc(40px * var(--fs, 1)); }
   .oc-grid { padding: 22px; }
+}
+
+/* 프로필은 화면 높이에 딱 맞춘다 — .page.cx-fit 이 높이를 정하고 스테이지가 남는 자리를 채운다 */
+@media (min-width: 1101px) {
+  .page.cx-fit .oc-pf { height: auto; flex: 1; min-height: 0; }
 }

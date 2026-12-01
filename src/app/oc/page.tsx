@@ -22,7 +22,6 @@ import {
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { useConfirmDelete } from '@/components/ui/Modal';
-import { PageTitle, EditableDesc } from '@/components/ui/PageText';
 import { useToast } from '@/components/ui/Toast';
 
 const thumbOf = (c: OcChar) => c.thumb || c.versions[0]?.image || '';
@@ -581,24 +580,11 @@ function OcInner() {
     </>
   );
 
-  return (
-    <section className="page">
-      {/* 제목은 오른쪽, 버튼은 왼쪽 — 프로필에서는 수정 버튼이 뒤로가기 옆(스테이지 안)에 있다 */}
-      <div className="page-head cx-head">
-        <PageTitle>OC</PageTitle>
-        <EditableDesc k="oc-desc" def="Original Characters" />
-        {isAdmin && (mode || !ch) && (
-          <div className="head-actions">
-            {mode ? actions : (
-              <>
-                <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
-                <button className="btn btn-ghost" onClick={() => addChar('view')}>＋ 캐릭터 추가</button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+  const fit = !!ch && !mode;   // 프로필은 화면 높이에 딱 맞춰서 스크롤바가 생기지 않게 한다
 
+  return (
+    <section className={`page${fit ? ' cx-fit' : ''}`}>
+      {/* 제목·안내 문구는 두지 않는다 — 목록의 버튼은 왼쪽 아래, 프로필의 뒤로가기·수정은 스테이지 안 왼쪽 위 */}
       {loaded && (mode
         ? (
           <>
@@ -611,7 +597,19 @@ function OcInner() {
             </div>
           </>
         )
-        : ch ? <OcProfile key={ch.id} ch={ch} doc={doc} onEdit={isAdmin ? () => editOne(ch.id) : undefined} /> : <OcList doc={doc} />)}
+        : ch
+          ? <OcProfile key={ch.id} ch={ch} doc={doc} onEdit={isAdmin ? () => editOne(ch.id) : undefined} />
+          : (
+            <>
+              <OcList doc={doc} />
+              {isAdmin && (
+                <div className="cx-actionrow cx-foot">
+                  <button className="btn btn-dark" onClick={editAll}>✎ 목록 편집</button>
+                  <button className="btn btn-ghost" onClick={() => addChar('view')}>＋ 캐릭터 추가</button>
+                </div>
+              )}
+            </>
+          ))}
     </section>
   );
 }

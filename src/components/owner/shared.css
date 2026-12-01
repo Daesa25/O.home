@@ -168,3 +168,13 @@ a.rel-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0, 
   .page-head.cx-head h1, .page-head.cx-head p, .page-head.cx-head .desc-edit { grid-column: 1; text-align: left; justify-self: start; }
   .page-head.cx-head .head-actions { grid-column: 1; grid-row: auto; margin-top: 10px; }
 }
+
+/* ==========================================================
+   화면 높이에 딱 맞추기 (OC · Pair 프로필) — 페이지에 스크롤바가 생기지 않게
+   .page 를 「화면 높이 − 상단바」로 잡고, 안쪽 스테이지가 남는 자리를 채운다.
+   (좁은 화면에서는 세로로 쌓이므로 평소처럼 스크롤된다)
+   ========================================================== */
+.cx-foot { margin-top: 18px; margin-bottom: 0; }
+@media (min-width: 1101px) {
+  .page.cx-fit { height: calc(100dvh - var(--top-h, 58px)); display: flex; flex-direction: column; box-sizing: border-box; padding-bottom: calc(14px + var(--bgm-h, 0px)); }
+}

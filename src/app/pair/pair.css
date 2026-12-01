@@ -22,7 +22,7 @@
 .pr-frame {
   position: relative;
   /* 화면 높이에 맞춰 줄어든다 — 세로로 넘쳐서 스크롤하지 않게 (최대 880px). 안쪽 크기는 이 값(--fh)의 비율로 따라온다 */
-  --fh: clamp(560px, calc(100vh - 270px), 880px);
+  --fh: clamp(560px, calc(100vh - 235px), 880px);
   height: var(--fh);
   border-radius: 44px;
   overflow: hidden;
@@ -42,7 +42,7 @@
 .pr-side--l { left: 28px; top: 28px; }
 .pr-side--r { right: 28px; top: 28px; align-items: flex-end; }
 .pr-portrait { position: relative; display: block; width: 100%; animation: prUp .9s ease backwards; }
-.pr-portrait-img { position: relative; display: block; height: calc(var(--fh) * .59); border-radius: 32px; overflow: hidden; background: var(--cx-soft) center top / cover no-repeat; transition: transform .45s cubic-bezier(.2, .7, .2, 1), box-shadow .45s; }
+.pr-portrait-img { position: relative; display: block; height: calc(var(--fh) * .54); border-radius: 32px; overflow: hidden; background: var(--cx-soft) center top / cover no-repeat; transition: transform .45s cubic-bezier(.2, .7, .2, 1), box-shadow .45s; }
 .pr-portrait-img.is-empty { background: var(--cx-soft); border: 1px dashed var(--cx-line); }
 a.pr-portrait:hover .pr-portrait-img { transform: translateY(-4px); box-shadow: 0 16px 34px rgba(0, 0, 0, .2); }
 .pr-portrait-go { position: absolute; right: 14px; bottom: 14px; padding: 5px 12px; border-radius: 99px; background: var(--cx-accent); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .12em; opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; }
@@ -51,7 +51,7 @@ a.pr-portrait:hover .pr-portrait-go { opacity: 1; transform: none; }
 .pr-portrait-name strong { font-size: calc(22px * var(--fs, 1)); font-weight: 800; letter-spacing: -.02em; color: var(--cx-title); }
 .pr-portrait-name span { font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: .24em; color: var(--cx-sub); }
 .pr-side--r .pr-portrait-name { text-align: right; }
-.pr-side.is-stacked .pr-portrait-img { height: calc(var(--fh) * .285); border-radius: 26px; }
+.pr-side.is-stacked .pr-portrait-img { height: calc(var(--fh) * .26); border-radius: 26px; }
 .pr-side.is-stacked .pr-portrait-name strong { font-size: calc(17px * var(--fs, 1)); }
 @keyframes prUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
@@ -82,7 +82,7 @@ a.pr-portrait:hover .pr-portrait-go { opacity: 1; transform: none; }
 /* 왼쪽 아래 페어 이름 */
 .pr-title { position: absolute; z-index: 4; left: 40px; bottom: 36px; max-width: 380px; animation: prUp .9s ease backwards .4s; }
 .pr-rel { display: inline-block; padding: 4px 14px; border-radius: 999px; background: var(--cx-accent); color: #fff; font-size: calc(12px * var(--fs, 1)); font-weight: 700; }
-.pr-name { margin-top: 12px; font-size: calc(48px * var(--fs, 1)); font-weight: 800; line-height: 1.05; letter-spacing: -.03em; color: var(--cx-title); }
+.pr-name { margin-top: 12px; font-size: calc(clamp(30px, calc(var(--fh) * .055), 48px) * var(--fs, 1)); font-weight: 800; line-height: 1.05; letter-spacing: -.03em; color: var(--cx-title); }
 .pr-en { margin-top: 8px; font-size: calc(13px * var(--fs, 1)); font-weight: 600; letter-spacing: .08em; color: var(--cx-sub); }
 .pr-desc { margin-top: 10px; font-size: calc(14px * var(--fs, 1)); font-weight: 500; line-height: 1.6; white-space: pre-line; color: var(--cx-ink); }
 
@@ -135,6 +135,10 @@ a.pr-portrait:hover .pr-portrait-go { opacity: 1; transform: none; }
 .pr-frame.is-wide .pr-detail { left: 28px; right: 28px; width: auto; }
 .pr-detail-title { margin-bottom: 22px; font-size: calc(26px * var(--fs, 1)); font-weight: 800; letter-spacing: -.02em; color: var(--cx-title); }
 @keyframes prDetail { from { opacity: 0; transform: translateX(50px); } to { opacity: 1; transform: none; } }
+
+/* 아래 줄 — 왼쪽: 뒤로가기·수정 버튼, 가운데: 탭 버튼 */
+.pr-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.pr-foot-l { display: flex; align-items: center; gap: 8px; }
 
 /* 아래쪽 탭 버튼 */
 .pr-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -229,6 +233,19 @@ a.pr-portrait:hover .pr-portrait-go { opacity: 1; transform: none; }
   .pr-date { align-items: flex-start; text-align: left; }
   .pr-detail, .pr-frame.is-wide .pr-detail { position: static; width: 100%; padding: 24px 20px; }
   .pr-grid { padding: 22px; }
+  .pr-foot { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .pr-foot-l { justify-self: start; }
   .lg { grid-template-columns: minmax(0, 1fr); }
   .lg-list { flex-direction: row; flex-wrap: wrap; }
+}
+
+/* 화면 높이에 딱 맞춘다 — 프레임이 남는 자리를 채우고, 안쪽 크기(--fh)는 프레임 높이(100cqh)를 따라간다 */
+@media (min-width: 1101px) {
+  .page.cx-fit .pr-cover { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .page.cx-fit .pr-frame { --fh: 100cqh; container-type: size; height: auto; flex: 1; min-height: 0; }
+}
+
+/* 화면이 낮으면 한 줄 소개를 숨겨서 아래 이름 칸이 클로즈업 이름과 겹치지 않게 한다 */
+@media (min-width: 1101px) and (max-height: 780px) {
+  .pr-desc { display: none; }
 }
