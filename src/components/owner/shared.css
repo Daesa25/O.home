@@ -178,3 +178,25 @@ a.rel-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0, 
 @media (min-width: 1101px) {
   .page.cx-fit { height: calc(100dvh - var(--top-h, 58px)); display: flex; flex-direction: column; box-sizing: border-box; padding-bottom: calc(14px + var(--bgm-h, 0px)); }
 }
+
+/* ==========================================================
+   프로필 화면 틀 — 왼쪽 바깥에 둥근 버튼 줄(뒤로가기·수정), 오른쪽에 스테이지
+   ========================================================== */
+.cx-stagewrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
+.cx-rail { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.cx-ibtn { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px dashed var(--line-dark, var(--line)); border-radius: 50%; background: var(--panel-solid, #fff); color: var(--sub); font-size: 17px; line-height: 1; cursor: var(--cur-pointer, pointer); transition: color .2s, border-color .2s, transform .2s, background .2s; }
+.cx-ibtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cx-ibtn:hover { color: var(--ink); border-color: var(--accent); transform: translateY(-1px); }
+@media (min-width: 1101px) {
+  .page.cx-fit .cx-stagewrap { flex: 1; min-height: 0; align-items: stretch; }
+}
+@media (max-width: 1100px) {
+  .cx-stagewrap { grid-template-columns: minmax(0, 1fr); }
+  .cx-rail { flex-direction: row; }
+}
+
+/* 관계 카드 묶음 */
+.rel { display: grid; gap: 22px; margin-bottom: 28px; }
+.rel-group-title { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: calc(12px * var(--fs, 1)); font-weight: 700; letter-spacing: .18em; color: var(--cx-sub); }
+.rel-group-title i { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--cx-soft); font-style: normal; font-size: 11px; letter-spacing: 0; color: var(--cx-ink); }
+.rel-row { display: flex; gap: 12px; padding-bottom: 8px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--cx-line) transparent; }

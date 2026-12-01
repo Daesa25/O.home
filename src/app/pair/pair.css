@@ -249,3 +249,20 @@ a.pr-portrait:hover .pr-portrait-go { opacity: 1; transform: none; }
 @media (min-width: 1101px) and (max-height: 780px) {
   .pr-desc { display: none; }
 }
+
+/* ==========================================================
+   탭(갤러리·타임라인·로그)을 열면 — 참고 사이트처럼 스탠딩이 왼쪽으로 옮겨 가고,
+   양쪽 클로즈업·도장·날짜는 옅게 사라지고, 내용 칸이 오른쪽에서 열린다
+   ========================================================== */
+@media (min-width: 1101px) {
+  .pr-side { transition: opacity .45s ease, transform .7s cubic-bezier(.2, .7, .2, 1); }
+  .pr-stand { transition: left .7s cubic-bezier(.2, .7, .2, 1), width .7s cubic-bezier(.2, .7, .2, 1); }
+  .pr-script { transition: transform .7s cubic-bezier(.2, .7, .2, 1); }
+  .pr-stamp, .pr-date { transition: opacity .4s ease; }
+  .pr-frame.is-detail .pr-side { opacity: 0; pointer-events: none; }
+  .pr-frame.is-detail .pr-side--l { transform: translateX(-36px); }
+  .pr-frame.is-detail .pr-side--r { transform: translateX(36px); }
+  .pr-frame.is-detail .pr-stand { left: 24%; width: min(34%, 440px); }
+  .pr-frame.is-detail .pr-script { transform: translateX(-24%) rotate(-7deg); }
+  .pr-frame.is-detail .pr-stamp, .pr-frame.is-detail .pr-date { opacity: 0; pointer-events: none; }
+}

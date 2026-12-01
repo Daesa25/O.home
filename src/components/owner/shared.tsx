@@ -110,6 +110,28 @@ export function RelCard({ href, thumb, label, name, sub }: { href?: string; thum
   return href ? <NavLink className={cls} href={href}>{inner}</NavLink> : <div className={cls}>{inner}</div>;
 }
 
+/** 관계 카드 묶음 — 제목 + 가로로 늘어선 카드들 (OC · TRPG 캐릭터 관계 탭) */
+export function RelGroup({ title, children, count }: { title: string; children: React.ReactNode; count: number }) {
+  return (
+    <div className="rel-group">
+      <p className="rel-group-title"><span>{title}</span><i>{count}</i></p>
+      <div className="rel-row">{children}</div>
+    </div>
+  );
+}
+
+/** 프로필 화면 왼쪽 바깥의 둥근 버튼 줄 — 뒤로가기(←) · 수정(연필) · 삭제 */
+export function BackBtn({ href }: { href: string }) {
+  return (
+    <NavLink className="cx-ibtn" href={href} title="목록으로">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </NavLink>
+  );
+}
+export function IconBtn({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" className="cx-ibtn" title={title} aria-label={title} onClick={onClick}>{children}</button>;
+}
+
 /* ---------- 보기: 칸(표·글·이미지) ---------- */
 
 function GalThumb({ src, onClick }: { src: string; onClick: () => void }) {

@@ -25,7 +25,9 @@ export default function TCharsPage() {
     || c.name.toLowerCase().includes(query)
     || c.scenario.toLowerCase().includes(query)
     || c.rule.toLowerCase().includes(query)
-    || c.role.toLowerCase().includes(query));
+    || c.role.toLowerCase().includes(query)
+    || (c.nick ?? '').toLowerCase().includes(query)
+    || (c.en ?? '').toLowerCase().includes(query));
 
   // 편집모드 카드 드래그 정렬 (v1.9) — 훅이므로 early return보다 먼저
   const sort = useCardSort(shown, next => setTchars(mergeOrder(tchars, next)), editOn && isAdmin);
@@ -65,6 +67,7 @@ export default function TCharsPage() {
               <div className="bd">
                 <b className="nm">
                   {c.name}
+                  {c.nick && <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--faint)', marginLeft: 6 }}>{c.nick}</span>}
                   {c.role && <span className="pill dark">{c.role}</span>}
                 </b>
                 <small className="meta">{[c.scenario, c.rule].filter(Boolean).join(' · ')}</small>

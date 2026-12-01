@@ -16,7 +16,7 @@ import { useOc, defaultOc, blankChar, OcDoc, OcChar, OcVersion, OcTab, OcStat, O
 import { usePair } from '@/lib/pairStore';
 import { newId } from '@/lib/postStore';
 import {
-  SectionsView, TabsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Fld, EdTabs, SlugField,
+  SectionsView, TabsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, RelGroup, Fld, EdTabs, SlugField, BackBtn, IconBtn,
   themeVars, move, patchAt, removeAt, uniqueId,
 } from '@/components/owner/shared';
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
@@ -49,15 +49,6 @@ function OcList({ doc }: { doc: OcDoc }) {
 }
 
 /* ---------- 보기: 관계 자동 목록 (페어 + 같은 진영) ---------- */
-
-function RelGroup({ title, children, count }: { title: string; children: React.ReactNode; count: number }) {
-  return (
-    <div className="rel-group">
-      <p className="rel-group-title"><span>{title}</span><i>{count}</i></p>
-      <div className="rel-row">{children}</div>
-    </div>
-  );
-}
 
 function Relations({ ch, chars }: { ch: OcChar; chars: OcChar[] }) {
   const [pairDoc] = usePair();
@@ -122,14 +113,14 @@ function OcProfile({ ch, doc, onEdit }: { ch: OcChar; doc: OcDoc; onEdit?: () =>
   const bd = ch.badge;
 
   return (
+    <div className="cx-stagewrap">
+      {/* 뒤로가기 · 수정 — 스테이지 왼쪽 바깥 */}
+      <div className="cx-rail">
+        <BackBtn href="/oc" />
+        {onEdit && <IconBtn title="이 캐릭터 수정" onClick={onEdit}>✎</IconBtn>}
+      </div>
     <div className={`oc-pf cx-theme${ch.versions.length > 1 ? '' : ' no-var'}`}
       style={{ ...themeVars(m.color), '--stand-size': `${ch.standingSize ?? 780}px`, '--bg-op': doc.bgOpacity / 100 } as React.CSSProperties}>
-      <div className="oc-topbar">
-        <NavLink className="oc-back" href="/oc" title="목록으로">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-        </NavLink>
-        {onEdit && <button type="button" className="oc-edit" onClick={onEdit}>✎ 이 캐릭터 수정</button>}
-      </div>
       {doc.bgStanding && v.image && <BgBox key={`bg-${v.id}-${v.image}`} src={v.image} className="oc-bgstand" />}
 
       {ch.versions.length > 1 && (
@@ -201,6 +192,7 @@ function OcProfile({ ch, doc, onEdit }: { ch: OcChar; doc: OcDoc; onEdit?: () =>
       </div>
 
       {lb && <Lightbox srcs={lb.srcs} index={lb.i} onClose={() => setLb(null)} />}
+    </div>
     </div>
   );
 }

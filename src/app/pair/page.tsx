@@ -20,7 +20,7 @@ import {
 } from '@/lib/pairStore';
 import { newId } from '@/lib/postStore';
 import {
-  SectionsView, SectionsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Upload, Fld, EdTabs, SlugField,
+  SectionsView, SectionsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Upload, Fld, EdTabs, SlugField, BackBtn, IconBtn,
   safeHref, themeVars, move, patchAt, removeAt, uniqueId,
 } from '@/components/owner/shared';
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
@@ -745,10 +745,8 @@ function PairInner() {
 
   const profileActions = pair && (
     <>
-      <NavLink className="cx-back" href="/pair" title="목록으로">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      </NavLink>
-      {isAdmin && <button className="btn btn-dark" onClick={() => editOne(pair.id)}>✎ 이 페어 수정</button>}
+      <BackBtn href="/pair" />
+      {isAdmin && <IconBtn title="이 페어 수정" onClick={() => editOne(pair.id)}>✎</IconBtn>}
     </>
   );
 

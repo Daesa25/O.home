@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocalList, newId } from '@/lib/postStore';
-import { TrpgChar, TrpgFace, TCHAR_SEED } from '@/lib/tcharStore';
+import { TrpgChar, TrpgFace, TcStat, TcRelation, TcTab, TCHAR_SEED } from '@/lib/tcharStore';
 import { putBlob, getBlob, useBlobUrl } from '@/lib/blobStore';
 import { CropEditor, CropImg, CropValue } from '@/components/ui/CropEditor';
 import { KInput } from '@/components/ui/Kit';
@@ -13,7 +13,22 @@ import { RichEditor } from '@/components/ui/RichEditor';
 import { DragList } from '@/components/ui/DragList';
 import { Modal, useConfirmDelete } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { EdTabs, Fld, TabsEditor } from '@/components/owner/shared';
+import { TcStatsEditor, TcRelationsEditor } from './tcharParts';
 import { ImgUrlButton } from '@/components/ui/ImgUrl';
+
+type Sub = 'basic' | 'image' | 'stats' | 'tabs';
+const SUBS: { key: Sub; label: string }[] = [
+  { key: 'basic', label: '기본 정보' },
+  { key: 'image', label: '이미지 · 표정' },
+  { key: 'stats', label: '능력치' },
+  { key: 'tabs', label: '탭 내용 · 관계' },
+];
+/** 새 캐릭터의 처음 탭 — 프로필 / 관계(관계 목록이 나오는 탭) */
+const defaultTabs = (): TcTab[] => [
+  { id: `t-${newId()}`, name: '프로필', sections: [{ id: `s-${newId()}`, title: '기본 정보', en: 'INFORMATION', rows: [], text: '', images: [] }] },
+  { id: `t-${newId()}`, name: '관계', auto: true, sections: [] },
+];
 
 interface FaceDraft {
   id: string;
@@ -79,6 +94,13 @@ export function TCharForm({ editId }: { editId?: string }) {
   const [rule, setRule] = useState(orig?.rule ?? '');
   const [role, setRole] = useState(orig?.role ?? '');
   const [desc, setDesc] = useState(orig?.desc ?? '');
+  const [en, setEn] = useState(orig?.en ?? '');
+  const [nick, setNick] = useState(orig?.nick ?? '');
+  const [statMax, setStatMax] = useState(orig?.statMax ?? 100);
+  const [stats, setStats] = useState<TcStat[]>(orig?.stats ?? []);
+  const [relations, setRelations] = useState<TcRelation[]>(orig?.relations ?? []);
+  const [tabs, setTabs] = useState<TcTab[]>(() => orig?.tabs ?? (editId ? [] : defaultTabs()));
+  const [sub, setSub] = useState<Sub>('basic');
   const [imgMode, setImgMode] = useState<'stamp' | 'standing'>(orig?.imgMode ?? 'stamp');
   const [sharedCrop, setSharedCrop] = useState<CropValue | undefined>(orig?.crop);
   const [stdDims, setStdDims] = useState<{ w: number; h: number } | null>(
@@ -100,6 +122,8 @@ export function TCharForm({ editId }: { editId?: string }) {
     hydrated.current = true;
     setName(o.name); setScenario(o.scenario ?? ''); setRule(o.rule ?? ''); setRole(o.role ?? '');
     setDesc(o.desc ?? '');
+    setEn(o.en ?? ''); setNick(o.nick ?? ''); setStatMax(o.statMax ?? 100); setStats(o.stats ?? []);
+    setRelations(o.relations ?? []); setTabs(o.tabs ?? []);
     setImgMode(o.imgMode ?? 'stamp');
     setSharedCrop(o.crop);
     setStdDims(o.stdW && o.stdH ? { w: o.stdW, h: o.stdH } : null);
@@ -187,6 +211,10 @@ export function TCharForm({ editId }: { editId?: string }) {
     const patch = {
       name: name.trim(), scenario: scenario.trim(), rule: rule.trim(), role: role.trim(),
       desc, faces: outFaces, imgMode,
+      en: en.trim() || undefined, nick: nick.trim() || undefined,
+      statMax, stats: stats.filter(x => x.name.trim()).map(x => ({ ...x, name: x.name.trim() })),
+      relations: relations.filter(r => (r.kind ? !!r.ref : !!(r.name ?? '').trim())),
+      tabs,
       crop: imgMode === 'standing' ? sharedCrop : undefined,
       stdW: imgMode === 'standing' ? stdDims?.w : undefined,
       stdH: imgMode === 'standing' ? stdDims?.h : undefined,
@@ -204,29 +232,32 @@ export function TCharForm({ editId }: { editId?: string }) {
   const firstFace = faces.find(f => f.url || f.imgId);
 
   return (
-    <div className="panel" style={{ maxWidth: 620, margin: '0 auto', padding: 26, display: 'grid', gap: 13 }}>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <div style={{ flex: 1 }}>
-          <label className="k-label" style={{ marginBottom: 5 }}>Name</label>
-          <KInput value={name} onChange={e => setName(e.target.value)} />
-        </div>
-        <div style={{ width: 130 }}>
-          <label className="k-label" style={{ marginBottom: 5 }}>Role</label>
-          {/* PL · GMPC · HO1 등 자유 표기 */}
-          <KInput value={role} onChange={e => setRole(e.target.value)} />
-        </div>
-      </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <div style={{ flex: 1 }}>
-          <label className="k-label" style={{ marginBottom: 5 }}>Scenario</label>
-          <KInput value={scenario} onChange={e => setScenario(e.target.value)} />
-        </div>
-        <div style={{ width: 160 }}>
-          <label className="k-label" style={{ marginBottom: 5 }}>Rule</label>
-          <KInput value={rule} onChange={e => setRule(e.target.value)} />
-        </div>
-      </div>
+    <>
+      <div className="panel ed">
+        <EdTabs tabs={SUBS} value={sub} onChange={setSub} />
 
+        {sub === 'basic' && (
+          <>
+            <div className="ed-grid">
+              <Fld label="Name"><KInput value={name} onChange={e => setName(e.target.value)} /></Fld>
+              <Fld label="별명 (이름 옆에 나와요)"><KInput placeholder="(선택) 예: 리츠" value={nick} onChange={e => setNick(e.target.value)} /></Fld>
+              <Fld label="영문 이름"><KInput placeholder="(선택)" value={en} onChange={e => setEn(e.target.value)} /></Fld>
+              {/* PL · GMPC · HO1 등 자유 표기 */}
+              <Fld label="Role"><KInput value={role} onChange={e => setRole(e.target.value)} /></Fld>
+              <Fld label="Scenario"><KInput value={scenario} onChange={e => setScenario(e.target.value)} /></Fld>
+              <Fld label="Rule"><KInput value={rule} onChange={e => setRule(e.target.value)} /></Fld>
+            </div>
+            {desc.trim() && (
+              <div className="ed-card">
+                <div className="ed-card-h"><b>기존 간단한 설명</b><span>예전 방식으로 적은 소개예요 — 이제는 「탭 내용 · 관계」에 적어 주세요. 다 옮기셨다면 아래 내용을 지워도 돼요</span></div>
+                <RichEditor value={desc} onChange={setDesc} placeholder="캐릭터 소개를 작성하세요 (선택)" />
+              </div>
+            )}
+          </>
+        )}
+
+        {sub === 'image' && (
+          <div className="ed-card">
       {/* 이미지 방식 + 표정 목록 */}
       <div>
         <label className="k-label" style={{ marginBottom: 7 }}>이미지 방식</label>
@@ -283,12 +314,23 @@ export function TCharForm({ editId }: { editId?: string }) {
           )} />
       </div>
 
-      <div>
-        <label className="k-label" style={{ marginBottom: 5 }}>간단한 설명</label>
-        <RichEditor value={desc} onChange={setDesc} placeholder="캐릭터 소개를 작성하세요 (선택)" />
+          </div>
+        )}
+
+        {sub === 'stats' && (
+          <TcStatsEditor stats={stats} statMax={statMax} onStats={fn => setStats(prev => fn(prev))} onMax={setStatMax} />
+        )}
+
+        {sub === 'tabs' && (
+          <TabsEditor<TcTab> tabs={tabs} withAuto autoLabel="관계 탭 (관계 목록 보여주기)"
+            make={() => ({ id: `t-${newId()}`, name: '', sections: [] })}
+            edit={fn => setTabs(prev => fn(prev))}
+            extra={() => <TcRelationsEditor relations={relations} edit={fn => setRelations(prev => fn(prev))} />} />
+        )}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+      <div className="ed-bar">
+        <span>{orig ? '캐릭터를 수정하는 중' : '새 캐릭터를 등록하는 중'} — {orig ? 'SAVE' : 'ADD'}를 눌러야 저장돼요</span>
         <button className="btn btn-ghost" onClick={() => router.push('/tchars')}>CANCEL</button>
         <button className="btn btn-dark" onClick={save}>{orig ? 'SAVE' : 'ADD'}</button>
       </div>
@@ -312,6 +354,6 @@ export function TCharForm({ editId }: { editId?: string }) {
       {/* 썸네일 클릭 — 원본 전체 보기 (v1.9) */}
       {viewFor && <FaceViewModal f={faces.find(x => x.id === viewFor.id) ?? viewFor} onClose={() => setViewFor(null)} />}
       {del.element}
-    </div>
+    </>
   );
 }

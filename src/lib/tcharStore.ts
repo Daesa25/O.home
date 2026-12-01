@@ -2,6 +2,7 @@
 // 표정마다 원본 이미지(인장·스탠딩 무관)와 1:1 썸네일 위치(크롭)를 저장 —
 // 카드 메인은 현재 표정의 1:1 크롭, 썸네일 클릭으로 표정 전환, 메인 클릭 시 원본(스탠딩) 확대
 import type { CropValue } from '@/components/ui/CropEditor';
+import type { OwnerSection } from '@/lib/ownerStore';
 
 export interface TrpgFace {
   id: string;
@@ -11,13 +12,26 @@ export interface TrpgFace {
   ph?: string;               // 데모 플레이스홀더
 }
 
+/** 능력치 막대 한 줄 — max를 비우면 캐릭터의 statMax(기본 100)를 쓴다 */
+export interface TcStat { name: string; value: number; max?: number }
+/** 관계 한 칸 — kind가 'char'면 자관 캐릭터, 'oc'면 OC 캐릭터와 연동(눌러서 이동), 없으면 글로만 적은 관계 */
+export interface TcRelation { id: string; kind?: 'char' | 'oc'; ref?: string; name?: string; label?: string; note?: string; thumb?: string }
+/** 탭 — auto가 켜진 탭에는 관계 목록이 나온다 */
+export interface TcTab { id: string; name: string; auto?: boolean; sections: OwnerSection[] }
+
 export interface TrpgChar {
   id: string;
   name: string;              // 이름 (필수)
   scenario: string;          // 다녀온 시나리오
   rule: string;              // 룰 (CoC 7th 등)
   role: string;              // 역할 — PL · GMPC · HO1 등
-  desc: string;              // 간단한 설명 (리치 에디터 HTML — 격리 렌더)
+  desc: string;              // 간단한 설명 (리치 에디터 HTML — 격리 렌더) — 예전 형식. 새로 쓸 때는 탭 내용을 쓴다
+  en?: string;               // 영문 이름
+  nick?: string;             // 별명 — 이름 옆에 나온다
+  statMax?: number;          // 능력치 막대의 기본 최대치 (기본 100)
+  stats?: TcStat[];          // 능력치 막대
+  relations?: TcRelation[];  // 관계 탭에 나오는 관계 목록
+  tabs?: TcTab[];            // 탭 내용 (프로필 · 관계 · 비밀 …)
   // 이미지 방식 (v1.9): 단일 인장(표정마다 1:1 인장, 개별 크롭) /
   // 스탠딩 인장(표정 차분 — 모든 파일의 가로세로 크기 동일 강제, 썸네일 크롭 위치 공유)
   imgMode?: 'stamp' | 'standing';
