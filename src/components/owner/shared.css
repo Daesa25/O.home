@@ -200,3 +200,24 @@ a.rel-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0, 
 .rel-group-title { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: calc(12px * var(--fs, 1)); font-weight: 700; letter-spacing: .18em; color: var(--cx-sub); }
 .rel-group-title i { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--cx-soft); font-style: normal; font-size: 11px; letter-spacing: 0; color: var(--cx-ink); }
 .rel-row { display: flex; gap: 12px; padding-bottom: 8px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--cx-line) transparent; }
+
+/* ==========================================================
+   맨바닥(블록 없는) 프로필 — 참고 사이트처럼 카드 배경 없이 페이지 가로 전체를 쓴다.
+   글자·선 색은 페이지 글자색(--page-title / --page-desc)을 따라서 밝은·어두운 테마 모두에서 읽힌다
+   ========================================================== */
+.cx-theme.is-bare {
+  --cx-ink: var(--page-title, #1c1c1f);
+  --cx-title: var(--page-title, #1c1c1f);
+  --cx-sub: var(--page-desc, #70757d);
+  --cx-line: color-mix(in srgb, var(--page-title, #000) 22%, transparent);
+  --cx-soft: color-mix(in srgb, var(--page-title, #000) 8%, transparent);
+  --cx-card: color-mix(in srgb, var(--page-title, #000) 6%, transparent);
+  --cx-bg: transparent;
+}
+/* 프로필·타임라인처럼 넓게 쓰는 페이지 */
+.page.cx-wide { max-width: min(1600px, 100%); }
+/* 뒤로가기 · 수정 · 삭제 — 스테이지 아래 왼쪽 (페어와 같은 자리) */
+.cx-footrow { display: flex; align-items: center; gap: 10px; padding-top: 12px; }
+@media (min-width: 1101px) {
+  .page.cx-fit > .oc-pf { flex: 1; min-height: 0; height: auto; }
+}

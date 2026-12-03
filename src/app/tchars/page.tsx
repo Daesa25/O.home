@@ -65,11 +65,13 @@ export default function TCharsPage() {
                 )}
               </div>
               <div className="bd">
-                <b className="nm">
-                  {c.name}
-                  {c.nick && <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--faint)', marginLeft: 6 }}>{c.nick}</span>}
-                  {c.role && <span className="pill dark">{c.role}</span>}
-                </b>
+                {/* 이름 — Role은 오른쪽 끝, 이름이 길면 Role 앞에서 … 로 줄인다 */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <b className="nm" style={{ display: 'block', flex: '1 1 auto', minWidth: 0 }}>{c.name}</b>
+                  {c.role && <span className="pill dark" style={{ flex: 'none', marginLeft: 'auto' }}>{c.role}</span>}
+                </div>
+                {/* 별명은 이름 밑, 그 밑에 Scenario · Rule */}
+                {c.nick && <small className="meta" style={{ marginTop: 2 }}>{c.nick}</small>}
                 <small className="meta">{[c.scenario, c.rule].filter(Boolean).join(' · ')}</small>
                 {c.desc && (
                   <div className="desc">

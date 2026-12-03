@@ -9,7 +9,6 @@ import { TrpgChar, TrpgFace, TcStat, TcRelation, TcTab, TCHAR_SEED } from '@/lib
 import { putBlob, getBlob, useBlobUrl } from '@/lib/blobStore';
 import { CropEditor, CropImg, CropValue } from '@/components/ui/CropEditor';
 import { KInput } from '@/components/ui/Kit';
-import { RichEditor } from '@/components/ui/RichEditor';
 import { DragList } from '@/components/ui/DragList';
 import { Modal, useConfirmDelete } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
@@ -29,6 +28,12 @@ const defaultTabs = (): TcTab[] => [
   { id: `t-${newId()}`, name: '프로필', sections: [{ id: `s-${newId()}`, title: '기본 정보', en: 'INFORMATION', rows: [], text: '', images: [] }] },
   { id: `t-${newId()}`, name: '관계', auto: true, sections: [] },
 ];
+
+/** 예전 방식(리치 에디터 HTML)의 설명을 글자만 뽑는다 — 소개 탭의 글 칸으로 옮길 때 쓴다 */
+const htmlToText = (h: string) => h
+  .replace(/<\/(p|div|h[1-6]|li|blockquote)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+  .replace(/\n{3,}/g, '\n\n').trim();
 
 interface FaceDraft {
   id: string;
@@ -198,6 +203,16 @@ export function TCharForm({ editId }: { editId?: string }) {
 
   const save = async () => {
     if (!name.trim()) { toast('이름을 입력해 주세요'); return; }
+    // 예전 「간단한 설명」에 글이 있었다면 지우지 않고 첫 일반 탭의 글 칸(소개)으로 옮긴다
+    let outTabs = tabs;
+    const legacy = htmlToText(desc);
+    if (legacy) {
+      const sec = { id: `s-${newId()}`, title: '소개', en: 'INTRO', rows: [] as [string, string][], text: legacy, images: [] as string[] };
+      const idx = outTabs.findIndex(t => !t.auto);
+      outTabs = idx >= 0
+        ? outTabs.map((t, i) => (i === idx ? { ...t, sections: [sec, ...t.sections] } : t))
+        : [{ id: `t-${newId()}`, name: '프로필', sections: [sec] }, ...outTabs];
+    }
     const outFaces: TrpgFace[] = [];
     for (const f of faces) {
       outFaces.push({
@@ -210,11 +225,11 @@ export function TCharForm({ editId }: { editId?: string }) {
     if (outFaces.length === 0) outFaces.push({ id: newId(), label: '기본', ph: 'cool' });
     const patch = {
       name: name.trim(), scenario: scenario.trim(), rule: rule.trim(), role: role.trim(),
-      desc, faces: outFaces, imgMode,
+      desc: '', faces: outFaces, imgMode,
       en: en.trim() || undefined, nick: nick.trim() || undefined,
       statMax, stats: stats.filter(x => x.name.trim()).map(x => ({ ...x, name: x.name.trim() })),
       relations: relations.filter(r => (r.kind ? !!r.ref : !!(r.name ?? '').trim())),
-      tabs,
+      tabs: outTabs,
       crop: imgMode === 'standing' ? sharedCrop : undefined,
       stdW: imgMode === 'standing' ? stdDims?.w : undefined,
       stdH: imgMode === 'standing' ? stdDims?.h : undefined,
@@ -247,12 +262,6 @@ export function TCharForm({ editId }: { editId?: string }) {
               <Fld label="Scenario"><KInput value={scenario} onChange={e => setScenario(e.target.value)} /></Fld>
               <Fld label="Rule"><KInput value={rule} onChange={e => setRule(e.target.value)} /></Fld>
             </div>
-            {desc.trim() && (
-              <div className="ed-card">
-                <div className="ed-card-h"><b>기존 간단한 설명</b><span>예전 방식으로 적은 소개예요 — 이제는 「탭 내용 · 관계」에 적어 주세요. 다 옮기셨다면 아래 내용을 지워도 돼요</span></div>
-                <RichEditor value={desc} onChange={setDesc} placeholder="캐릭터 소개를 작성하세요 (선택)" />
-              </div>
-            )}
           </>
         )}
 

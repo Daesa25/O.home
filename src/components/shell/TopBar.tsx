@@ -107,6 +107,18 @@ export function TopBar() {
 
   // 상위 메뉴 개수 무제한 (v1.9) — 바 폭을 넘치는 항목은 「⋯」 드롭다운으로 자동 이동 (priority+)
   const gnbRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLElement>(null);
+  // 상단 바의 실제 높이를 --top-h 로 알려 준다 — 높이가 글자 크기에 맞춰 바뀌어도
+  // 「화면 높이 − 상단 바」로 높이를 잡는 페이지(롤플·OC·TRPG 캐릭터 등)가 어긋나지 않는다
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty('--top-h', `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const measureRef = useRef<HTMLDivElement>(null);
   const [visCount, setVisCount] = useState(menu.length);
   const menuKey = menu.map(m => m.label).join('|');
@@ -146,7 +158,7 @@ export function TopBar() {
   const moreMenu = menu.slice(visCount);
 
   return (
-    <header className="topbar">
+    <header className="topbar" ref={barRef}>
       {/* 로고 — 텍스트·서브타이틀·정렬은 환경설정 > 디자인 (5.2) */}
       <div className="brand" onClick={() => nav('/')}>
         {siteLoaded && site.title}

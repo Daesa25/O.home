@@ -3,7 +3,7 @@
  * OC · Pair 페이지가 함께 쓰는 부품 — 칸(표·글·이미지) 보기/편집, 이미지 올리기, 색 고르기.
  * 색은 전부 --cx-* 변수를 따른다: 캐릭터 대표색이 있으면 그 색으로, 없으면 사이트 테마 색으로.
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import './shared.css';
 import { useBlobUrl, putBlob } from '@/lib/blobStore';
@@ -49,6 +49,44 @@ export function themeVars(color?: string): React.CSSProperties {
     '--cx-card': '#fff',
     '--cx-bg': `color-mix(in srgb, ${c} 5%, #fff)`,
   } as React.CSSProperties;
+}
+
+/** 맨바닥(블록 없는) 프로필 — 캐릭터 대표색은 강조색만 쓰고, 글자·선 색은 페이지 테마를 따른다 (어두운 테마에서도 읽히게) */
+export function accentVars(color?: string): React.CSSProperties {
+  const c = (color ?? '').trim();
+  return /^#[0-9a-f]{3,8}$/i.test(c) ? ({ '--cx-accent': c } as React.CSSProperties) : {};
+}
+
+function parseRgb(v: string): [number, number, number] | null {
+  const t = v.trim();
+  let m = t.match(/^#([0-9a-f]{3,8})$/i);
+  if (m) {
+    let h = m[1];
+    if (h.length === 3 || h.length === 4) h = h.split('').map(x => x + x).join('');
+    if (h.length < 6) return null;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  m = t.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/** 페이지 바탕이 밝은지 — 페이지 글자색(--page-title)이 어두우면 밝은 바탕이다.
+ *  흰 배경 이미지를 「곱하기」로 바탕에 얹는 처리는 밝은 바탕에서만 자연스럽고, 어두운 바탕에서는 그림이 까맣게 눌리므로 쓰지 않는다 */
+export function usePageIsLight(): boolean {
+  const [light, setLight] = useState(false);
+  useEffect(() => {
+    const read = () => {
+      const rgb = parseRgb(getComputedStyle(document.documentElement).getPropertyValue('--page-title'));
+      setLight(rgb ? (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) < 128 : false);
+    };
+    read();
+    // 환경설정에서 테마를 바꾸면 따라간다
+    const mo = new MutationObserver(read);
+    mo.observe(document.documentElement, { attributes: true });
+    mo.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => mo.disconnect();
+  }, []);
+  return light;
 }
 
 export function bgUrl(url?: string | null): React.CSSProperties | undefined {

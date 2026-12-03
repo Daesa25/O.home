@@ -17,7 +17,7 @@ import { usePair } from '@/lib/pairStore';
 import { newId } from '@/lib/postStore';
 import {
   SectionsView, TabsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, RelGroup, Fld, EdTabs, SlugField, BackBtn, IconBtn,
-  themeVars, move, patchAt, removeAt, uniqueId,
+  themeVars, accentVars, usePageIsLight, move, patchAt, removeAt, uniqueId,
 } from '@/components/owner/shared';
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
 import { Lightbox } from '@/components/ui/Lightbox';
@@ -111,16 +111,13 @@ function OcProfile({ ch, doc, onEdit }: { ch: OcChar; doc: OcDoc; onEdit?: () =>
   };
   const tab: OcTab | undefined = m.tabs[ti] ?? m.tabs[0];
   const bd = ch.badge;
+  const light = usePageIsLight();   // 흰 배경 그림을 바탕에 얹는 처리는 밝은 바탕에서만
 
   return (
-    <div className="cx-stagewrap">
-      {/* 뒤로가기 · 수정 — 스테이지 왼쪽 바깥 */}
-      <div className="cx-rail">
-        <BackBtn href="/oc" />
-        {onEdit && <IconBtn title="이 캐릭터 수정" onClick={onEdit}>✎</IconBtn>}
-      </div>
-    <div className={`oc-pf cx-theme${ch.versions.length > 1 ? '' : ' no-var'}`}
-      style={{ ...themeVars(m.color), '--stand-size': `${ch.standingSize ?? 780}px`, '--bg-op': doc.bgOpacity / 100 } as React.CSSProperties}>
+    <>
+    {/* 블록(카드) 없이 페이지 가로 전체를 쓴다 — 글자·선 색은 페이지 테마를 따르고, 캐릭터 대표색은 강조색으로만 쓴다 */}
+    <div className={`oc-pf cx-theme is-bare${ch.versions.length > 1 ? '' : ' no-var'}`}
+      style={{ ...accentVars(m.color), '--stand-size': `${ch.standingSize ?? 780}px`, '--bg-op': doc.bgOpacity / 100 } as React.CSSProperties}>
       {doc.bgStanding && v.image && <BgBox key={`bg-${v.id}-${v.image}`} src={v.image} className="oc-bgstand" />}
 
       {ch.versions.length > 1 && (
@@ -137,7 +134,7 @@ function OcProfile({ ch, doc, onEdit }: { ch: OcChar; doc: OcDoc; onEdit?: () =>
         </ul>
       )}
 
-      <figure className={`oc-stand${ch.blendWhite ? ' is-blend' : ''}`}>
+      <figure className={`oc-stand${ch.blendWhite && light ? ' is-blend' : ''}`}>
         {v.image
           ? <Pic key={`st-${v.id}-${v.image}`} src={v.image} alt={m.name} className="oc-stand-img" />
           : <div className="oc-stand-ph">STANDING IMAGE</div>}
@@ -193,7 +190,13 @@ function OcProfile({ ch, doc, onEdit }: { ch: OcChar; doc: OcDoc; onEdit?: () =>
 
       {lb && <Lightbox srcs={lb.srcs} index={lb.i} onClose={() => setLb(null)} />}
     </div>
+
+    {/* 뒤로가기 · 수정 — 스테이지 아래 왼쪽 (페어와 같은 자리, 수정은 연필만) */}
+    <div className="cx-footrow">
+      <BackBtn href="/oc" />
+      {onEdit && <IconBtn title="이 캐릭터 수정" onClick={onEdit}>✎</IconBtn>}
     </div>
+    </>
   );
 }
 
@@ -575,7 +578,7 @@ function OcInner() {
   const fit = !!ch && !mode;   // 프로필은 화면 높이에 딱 맞춰서 스크롤바가 생기지 않게 한다
 
   return (
-    <section className={`page${fit ? ' cx-fit' : ''}`}>
+    <section className={`page${fit ? ' cx-fit cx-wide' : ''}`}>
       {/* 제목·안내 문구는 두지 않는다 — 목록의 버튼은 왼쪽 아래, 프로필의 뒤로가기·수정은 스테이지 안 왼쪽 위 */}
       {loaded && (mode
         ? (

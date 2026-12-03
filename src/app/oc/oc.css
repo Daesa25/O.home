@@ -37,7 +37,7 @@
 .oc-pf {
   position: relative;
   display: grid;
-  grid-template-columns: 176px minmax(0, 1fr) minmax(0, 560px);
+  grid-template-columns: 190px minmax(0, 1fr) minmax(0, 600px);
   grid-template-rows: minmax(0, 1fr);
   /* 화면 높이에 맞춰 줄어든다 — 세로로 넘쳐서 스크롤하지 않게 (최대 880px) */
   height: clamp(560px, calc(100vh - 170px), 880px);
@@ -49,7 +49,7 @@
   animation: ocFade .45s ease both;
 }
 /* 버전 버튼이 없으면 첫 칸을 거의 비워서 스탠딩이 스테이지 왼쪽 끝 ~ 오른쪽 글자 사이 가운데에 놓인다 */
-.oc-pf.no-var { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 560px); }
+.oc-pf.no-var { grid-template-columns: 56px minmax(0, 1fr) minmax(0, 600px); }
 @keyframes ocFade { from { opacity: 0; } to { opacity: 1; } }
 
 /* 뒤에 옅게 깔리는 스탠딩 */
@@ -73,7 +73,7 @@
 .oc-variants::before { content: ""; position: absolute; left: 30px; top: 30px; bottom: 30px; border-left: 1px solid var(--cx-line); }
 .oc-var { position: relative; display: flex; align-items: center; gap: 12px; padding: 0; background: none; color: var(--cx-sub); cursor: var(--cur-pointer, pointer); text-align: left; }
 .oc-var-dot { position: relative; flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--cx-card); border: 1px solid var(--cx-line); transition: background .3s, border-color .3s; }
-.oc-var-thumb { flex: none; width: 58px; height: 58px; border-radius: 12px; border: 1px solid var(--cx-line); background: var(--cx-soft) center top / cover no-repeat; filter: grayscale(1); opacity: .7; transition: filter .3s, opacity .3s, border-color .3s; }
+.oc-var-thumb { display: block; overflow: hidden; flex: none; width: 58px; height: 58px; border-radius: 12px; border: 1px solid var(--cx-line); background: var(--cx-soft) center top / cover no-repeat; filter: grayscale(1); opacity: .7; transition: filter .3s, opacity .3s, border-color .3s; }
 .oc-var-label { font-size: calc(13px * var(--fs, 1)); font-weight: 600; white-space: nowrap; }
 .oc-var:hover .oc-var-thumb { filter: none; opacity: 1; }
 .oc-variants .is-active .oc-var { color: var(--cx-ink); }
@@ -81,7 +81,7 @@
 .oc-variants .is-active .oc-var-thumb { border: 2px solid var(--cx-accent); filter: none; opacity: 1; }
 
 /* 스탠딩 */
-.oc-stand { grid-column: 2; grid-row: 1; position: relative; z-index: 2; min-height: 0; align-self: stretch; display: flex; justify-content: center; align-items: flex-end; margin: 0; padding: 64px 28px 0; pointer-events: none; }
+.oc-stand { grid-column: 2; grid-row: 1; position: relative; z-index: 2; min-height: 0; align-self: stretch; display: flex; justify-content: center; align-items: flex-end; margin: 0; padding: 18px 24px 0; pointer-events: none; }
 .oc-stand-img { display: block; max-width: 100%; max-height: min(var(--stand-size, 780px), 100%); width: auto; height: auto; object-fit: contain; animation: ocStandIn 1.2s cubic-bezier(.2, .7, .2, 1) both; }
 /* 흰 배경 그림도 바탕에 자연스럽게 얹는다 (투명 PNG는 그대로) — 블렌드는 스탠딩 칸 전체에 걸어야 바탕과 섞인다 */
 .oc-stand.is-blend { mix-blend-mode: multiply; }
@@ -89,7 +89,7 @@
 .oc-stand-ph { width: min(400px, 100%); height: min(760px, 100%); display: grid; place-items: center; margin-bottom: 20px; border: 1px dashed var(--cx-line); border-radius: 160px 160px 24px 24px; font-size: 12px; letter-spacing: .3em; color: var(--cx-sub); }
 
 /* 오른쪽 정보 */
-.oc-panel { grid-column: 3; grid-row: 1; position: relative; z-index: 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 56px 36px 28px 0; animation: ocPanel .55s ease both; }
+.oc-panel { grid-column: 3; grid-row: 1; position: relative; z-index: 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 30px 8px 6px 0; animation: ocPanel .55s ease both; }
 @keyframes ocPanel { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
 .oc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
 .oc-headtext { min-width: 0; }
@@ -143,7 +143,6 @@
 
 /* 프로필은 화면 높이에 딱 맞춘다 — .page.cx-fit 이 높이를 정하고 스테이지가 남는 자리를 채운다 */
 @media (min-width: 1101px) {
-  .page.cx-fit .oc-pf { height: auto; min-height: 0; }
 }
 
 /* 같은 틀을 쓰는 TRPG 캐릭터 — 별명, 정보 줄, 눌러서 확대하는 스탠딩 */
@@ -153,3 +152,12 @@
 .oc-meta dd { color: var(--cx-ink); overflow-wrap: anywhere; }
 .oc-stand.is-click { pointer-events: auto; cursor: zoom-in; }
 .oc-desc-legacy { font-size: calc(13.5px * var(--fs, 1)); line-height: 1.8; color: var(--cx-ink); margin-bottom: 22px; }
+
+/* 블록 없이 맨바닥 — 카드 배경·그림자·모서리를 없애고, 뒤의 옅은 스탠딩은 가장자리가 번지게 한다 */
+.oc-pf.is-bare { background: transparent; box-shadow: none; border-radius: 0; }
+.oc-pf.is-bare .oc-bgstand {
+  -webkit-mask-image: radial-gradient(ellipse 75% 85% at 38% 62%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 75% 85% at 38% 62%, #000 35%, transparent 100%);
+}
+/* 이름 위의 별명 — 일본어 후리가나처럼 이름 위에 작게 */
+.oc-ruby { margin: 0 0 3px 2px; font-size: calc(13px * var(--fs, 1)); font-weight: 600; letter-spacing: .34em; color: var(--cx-sub); line-height: 1.2; }
