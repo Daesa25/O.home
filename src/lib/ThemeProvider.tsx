@@ -7,7 +7,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import {
   ThemeMode, PointTone, ThemeVars, ThemeState, ThemeStore, ThemePreset,
-  DARK_THEME, DEFAULT_THEME_STORE, defaultVarsFor, derivePointTheme, themeToCssVars,
+  DARK_THEME, DEFAULT_THEME_STORE, defaultVarsFor, derivePointTheme, themeToCssVars, BUILTIN_PRESETS,
 } from './theme';
 import { newId } from './postStore';
 import { getBlob } from './blobStore';
@@ -60,6 +60,8 @@ function applyToDom(vars: ThemeVars) {
   const css = themeToCssVars(vars);
   const root = document.documentElement;
   for (const [k, v] of Object.entries(css)) root.style.setProperty(k, v);
+  // 장식 묶음(skin) — 색 말고 무늬·질감까지 바꾸는 기본 제공 테마(카지노 등)가 켠다. 없으면 끈다
+  if (vars.skin) root.setAttribute('data-skin', vars.skin); else root.removeAttribute('data-skin');
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -220,18 +222,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presets]);
   const applyPreset = useCallback((id: string) => {
-    const p = presets.find(x => x.id === id);
+    const p = [...BUILTIN_PRESETS, ...presets].find(x => x.id === id);
     if (!p) return;
     setDraft(d => ({ ...d, mode: 'custom', perMode: { ...d.perMode, custom: { ...p.vars } } }));
   }, [presets]);
-  const removePreset = useCallback((id: string) =>
-    persistPresets(presets.filter(p => p.id !== id)),
+  const removePreset = useCallback((id: string) => {
+    if (BUILTIN_PRESETS.some(b => b.id === id)) return;   // 기본 제공 테마는 지울 수 없다
+    persistPresets(presets.filter(p => p.id !== id));
+  },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [presets]);
 
   const setPageTheme = useCallback((color: string | null, tone?: PointTone) =>
     setPageColor(color ? { color, tone } : null), []);
   const setPageBg = useCallback((bg: PageBg | null) => setPageBgState(bg), []);
+
+  // 기본 제공 테마 + 내가 저장한 테마
+  const allPresets = useMemo(() => [...BUILTIN_PRESETS, ...presets], [presets]);
 
   // 기존 소비자 호환 — state.vars = 현재 모드의 드래프트 값
   const state: ThemeState = useMemo(() => ({
@@ -241,7 +248,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={{
       state, dirty, setMode, setPointAccent, setPointTone, setVar,
-      resetMode, save, discard, presets, savePreset, applyPreset, removePreset, setPageTheme, setPageBg,
+      resetMode, save, discard, presets: allPresets, savePreset, applyPreset, removePreset, setPageTheme, setPageBg,
     }}>
       {children}
     </Ctx.Provider>

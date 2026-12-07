@@ -5,28 +5,30 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocalList, newId } from '@/lib/postStore';
-import { TrpgChar, TrpgFace, TcStat, TcRelation, TcTab, TCHAR_SEED } from '@/lib/tcharStore';
+import { TrpgChar, TrpgFace, TcGauge, TcStatBox, TcPair, TcSkill, TcRelation, TcTab, TCHAR_SEED } from '@/lib/tcharStore';
 import { putBlob, getBlob, useBlobUrl } from '@/lib/blobStore';
 import { CropEditor, CropImg, CropValue } from '@/components/ui/CropEditor';
-import { KInput } from '@/components/ui/Kit';
+import { KInput, KStep } from '@/components/ui/Kit';
 import { DragList } from '@/components/ui/DragList';
 import { Modal, useConfirmDelete } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
-import { EdTabs, Fld, TabsEditor } from '@/components/owner/shared';
-import { TcStatsEditor, TcRelationsEditor } from './tcharParts';
+import { EdTabs, Fld, TabsEditor, ImageField } from '@/components/owner/shared';
+import { TcRelationsEditor } from './tcharParts';
+import { TcInfoEditor, TcSkillsEditor, legacyToBoxes } from './tcharInfo';
 import { ImgUrlButton } from '@/components/ui/ImgUrl';
 
-type Sub = 'basic' | 'image' | 'stats' | 'tabs';
+type Sub = 'basic' | 'image' | 'info' | 'skills' | 'tabs';
 const SUBS: { key: Sub; label: string }[] = [
   { key: 'basic', label: '기본 정보' },
   { key: 'image', label: '이미지 · 표정' },
-  { key: 'stats', label: '능력치' },
-  { key: 'tabs', label: '탭 내용 · 관계' },
+  { key: 'info', label: '정보 (능력치)' },
+  { key: 'skills', label: '기능' },
+  { key: 'tabs', label: '소지품 · ETC · 탭' },
 ];
-/** 새 캐릭터의 처음 탭 — 프로필 / 관계(관계 목록이 나오는 탭) */
+/** 새 캐릭터의 처음 탭 — 「정보」와 「기능」은 따로 있고, 여기서는 소지품 / ETC (내용은 나중에 정해요) */
 const defaultTabs = (): TcTab[] => [
-  { id: `t-${newId()}`, name: '프로필', sections: [{ id: `s-${newId()}`, title: '기본 정보', en: 'INFORMATION', rows: [], text: '', images: [] }] },
-  { id: `t-${newId()}`, name: '관계', auto: true, sections: [] },
+  { id: `t-${newId()}`, name: '소지품', sections: [] },
+  { id: `t-${newId()}`, name: 'ETC', sections: [] },
 ];
 
 /** 예전 방식(리치 에디터 HTML)의 설명을 글자만 뽑는다 — 소개 탭의 글 칸으로 옮길 때 쓴다 */
@@ -101,8 +103,14 @@ export function TCharForm({ editId }: { editId?: string }) {
   const [desc, setDesc] = useState(orig?.desc ?? '');
   const [en, setEn] = useState(orig?.en ?? '');
   const [nick, setNick] = useState(orig?.nick ?? '');
-  const [statMax, setStatMax] = useState(orig?.statMax ?? 100);
-  const [stats, setStats] = useState<TcStat[]>(orig?.stats ?? []);
+  const [intro, setIntro] = useState(orig?.intro ?? '');
+  const [sd, setSd] = useState(orig?.sd ?? '');
+  const [sdSize, setSdSize] = useState(orig?.sdSize ?? 24);
+  const [gauges, setGauges] = useState<TcGauge[]>(orig?.gauges ?? []);
+  // 예전 「능력치 막대」로 적어 둔 값은 능력치 칸으로 옮겨서 보여 준다
+  const [statBoxes, setStatBoxes] = useState<TcStatBox[]>(orig?.statBoxes ?? (orig?.stats?.length ? legacyToBoxes(orig.stats) : []));
+  const [extras, setExtras] = useState<TcPair[]>(orig?.extras ?? []);
+  const [skills, setSkills] = useState<TcSkill[]>(orig?.skills ?? []);
   const [relations, setRelations] = useState<TcRelation[]>(orig?.relations ?? []);
   const [tabs, setTabs] = useState<TcTab[]>(() => orig?.tabs ?? (editId ? [] : defaultTabs()));
   const [sub, setSub] = useState<Sub>('basic');
@@ -127,7 +135,8 @@ export function TCharForm({ editId }: { editId?: string }) {
     hydrated.current = true;
     setName(o.name); setScenario(o.scenario ?? ''); setRule(o.rule ?? ''); setRole(o.role ?? '');
     setDesc(o.desc ?? '');
-    setEn(o.en ?? ''); setNick(o.nick ?? ''); setStatMax(o.statMax ?? 100); setStats(o.stats ?? []);
+    setEn(o.en ?? ''); setNick(o.nick ?? ''); setIntro(o.intro ?? ''); setSd(o.sd ?? ''); setSdSize(o.sdSize ?? 24);
+    setGauges(o.gauges ?? []); setStatBoxes(o.statBoxes ?? (o.stats?.length ? legacyToBoxes(o.stats) : [])); setExtras(o.extras ?? []); setSkills(o.skills ?? []);
     setRelations(o.relations ?? []); setTabs(o.tabs ?? []);
     setImgMode(o.imgMode ?? 'stamp');
     setSharedCrop(o.crop);
@@ -227,7 +236,10 @@ export function TCharForm({ editId }: { editId?: string }) {
       name: name.trim(), scenario: scenario.trim(), rule: rule.trim(), role: role.trim(),
       desc: '', faces: outFaces, imgMode,
       en: en.trim() || undefined, nick: nick.trim() || undefined,
-      statMax, stats: stats.filter(x => x.name.trim()).map(x => ({ ...x, name: x.name.trim() })),
+      intro: intro.trim() || undefined, sd: sd || undefined, sdSize,
+      gauges: gauges.filter(g => g.name.trim()), statBoxes: statBoxes.filter(b => b.name.trim()),
+      extras: extras.filter(x => x.label.trim()), skills: skills.filter(s => s.name.trim()),
+      stats: undefined, statMax: undefined,   // 예전 능력치 막대는 위 능력치 칸으로 옮겨 졌다
       relations: relations.filter(r => (r.kind ? !!r.ref : !!(r.name ?? '').trim())),
       tabs: outTabs,
       crop: imgMode === 'standing' ? sharedCrop : undefined,
@@ -255,8 +267,9 @@ export function TCharForm({ editId }: { editId?: string }) {
           <>
             <div className="ed-grid">
               <Fld label="Name"><KInput value={name} onChange={e => setName(e.target.value)} /></Fld>
-              <Fld label="별명 (이름 옆에 나와요)"><KInput placeholder="(선택) 예: 리츠" value={nick} onChange={e => setNick(e.target.value)} /></Fld>
-              <Fld label="영문 이름"><KInput placeholder="(선택)" value={en} onChange={e => setEn(e.target.value)} /></Fld>
+              <Fld label="한문 표기 (이름 아래에 나와요)"><KInput placeholder="(선택) 예: 青柳 律" value={nick} onChange={e => setNick(e.target.value)} /></Fld>
+              <Fld label="영문 이름"><KInput placeholder="(선택) 예: Aoyagi Ritsu" value={en} onChange={e => setEn(e.target.value)} /></Fld>
+              <Fld label="한 줄 소개 (이름 아래에 굵게)"><KInput placeholder='(선택) 예: "내 주먹과 대화하고 싶은가 보군."' value={intro} onChange={e => setIntro(e.target.value)} /></Fld>
               {/* PL · GMPC · HO1 등 자유 표기 */}
               <Fld label="Role"><KInput value={role} onChange={e => setRole(e.target.value)} /></Fld>
               <Fld label="Scenario"><KInput value={scenario} onChange={e => setScenario(e.target.value)} /></Fld>
@@ -323,12 +336,21 @@ export function TCharForm({ editId }: { editId?: string }) {
           )} />
       </div>
 
+            <ImageField label="SD 캐릭터" value={sd} onChange={setSd} />
+            <div className="cx-row">
+              <span className="cx-lb oc-fl">SD 크기</span>
+              <KStep value={sdSize} min={10} max={50} step={2} suffix="%" onChange={setSdSize} />
+              <span className="cx-lb">스탠딩 위에 작게 겹쳐 보이는 SD 이미지의 크기 (스탠딩 폭에 대한 비율)</span>
+            </div>
           </div>
         )}
 
-        {sub === 'stats' && (
-          <TcStatsEditor stats={stats} statMax={statMax} onStats={fn => setStats(prev => fn(prev))} onMax={setStatMax} />
+        {sub === 'info' && (
+          <TcInfoEditor gauges={gauges} boxes={statBoxes} extras={extras}
+            onGauges={fn => setGauges(prev => fn(prev))} onBoxes={fn => setStatBoxes(prev => fn(prev))} onExtras={fn => setExtras(prev => fn(prev))} />
         )}
+
+        {sub === 'skills' && <TcSkillsEditor skills={skills} onSkills={fn => setSkills(prev => fn(prev))} />}
 
         {sub === 'tabs' && (
           <TabsEditor<TcTab> tabs={tabs} withAuto autoLabel="관계 탭 (관계 목록 보여주기)"

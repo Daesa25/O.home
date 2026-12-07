@@ -9,7 +9,16 @@ import type { OwnerSection } from './ownerStore';
 
 export const PAIR_KEY = 'ohome.pair.v1';
 
-export interface PairMember { oc?: string; name?: string; en?: string; thumb?: string; link?: string }
+/** 카드 뒷면에 적는 한 줄 — 「취미 / 독서」처럼 자유롭게 */
+export interface PairCardRow { label: string; value: string }
+/** 다각형(레이더) 스테이터스 — 축 이름과 값, 값은 0~max */
+export interface PairRadar { max: number; axes: { label: string; value: number }[] }
+/** 타로카드 뒷면 — 이름·나이·성별은 꼭 들어가고, 나머지는 마음대로 */
+export interface PairCard { name?: string; age?: string; gender?: string; rows: PairCardRow[]; radar?: PairRadar }
+/** 페어 화면에 스티커처럼 붙이는 이미지 — 위치·크기는 화면 가로 기준 % */
+export interface PairSticker { id: string; image: string; x: number; y: number; w: number; rot: number; z: number }
+
+export interface PairMember { oc?: string; name?: string; en?: string; thumb?: string; link?: string; card?: PairCard }
 export interface PairStanding { id: string; label: string; image?: string; size?: number; script?: string; color?: string }
 export interface PairEvent { date: string; title: string; text: string; size: 1 | 2 | 3 }
 export interface PairTimeline { id: string; name: string; desc?: string; events: PairEvent[] }
@@ -44,6 +53,7 @@ export interface Pair {
   stamp: { title?: string; text?: string };
   date: { big?: string; sub?: string; small?: string };
   tabs: PairTab[];
+  stickers?: PairSticker[];
 }
 export interface PairDoc { coverTab: string; pairs: Pair[] }
 
@@ -51,7 +61,7 @@ const ev = (date: string, title: string, text: string, size: 1 | 2 | 3): PairEve
 
 export function defaultPair(): PairDoc {
   return {
-    coverTab: 'Cover',
+    coverTab: '메인화면',
     pairs: [
       {
         id: 'pair1', name: '페어 이름', en: 'Pair Name', thumb: '', relation: '연인', color: '',
@@ -61,6 +71,7 @@ export function defaultPair(): PairDoc {
         script: '', desc: '페어 한 줄 소개가 들어갑니다.',
         stamp: { title: 'Pair Name', text: 'thank you\nfor visiting' },
         date: { big: '01', sub: 'January', small: '2026.01' },
+        stickers: [],
         tabs: [
           {
             id: 'pair1-t0', name: '타임라인', kind: 'timeline', sections: [], logs: [],
@@ -74,27 +85,11 @@ export function defaultPair(): PairDoc {
                   ev('2021.02', '고백', '설명이 들어갑니다.', 3),
                 ],
               },
-              {
-                id: 'pair1-tl1', name: 'AU · 학원', desc: '학원 AU 에서의 타임라인',
-                events: [ev('1학년 봄', '입학식', '설명이 들어갑니다.', 2), ev('졸업', '졸업식', '설명이 들어갑니다.', 2)],
-              },
             ],
           },
-          {
-            id: 'pair1-t1', name: '로그', kind: 'logs', sections: [], timelines: [],
-            logs: [
-              {
-                id: 'pair1-lg0', title: '시나리오 이름', date: '2026.10.01', system: 'CoC 7th', gm: 'KP 이름',
-                players: '캐릭터 이름 (PL1), 캐릭터 이름 2 (PL2)', desc: '세션 한 줄 소개가 들어갑니다.', link: '',
-                raw: '# 1장. 시작\n비가 내리는 오후, 두 사람은 낡은 저택 앞에 서 있다.\n캐릭터 이름: 여기가 맞아?\n캐릭터 이름 2: 주소는 확실해.\n캐릭터 이름 2: 들어가 보자.\n> 캐릭터 이름 듣기 판정 (1D100<=50) → 32 성공\nKP: 안쪽에서 희미한 발소리가 들립니다.',
-                speakers: [{ name: '캐릭터 이름', image: '' }, { name: '캐릭터 이름 2', image: '', side: 'right' }],
-              },
-            ],
-          },
-          {
-            id: 'pair1-t2', name: '갤러리', kind: 'sections', timelines: [], logs: [],
-            sections: [{ id: 'pair1-s0', title: '', en: '', rows: [], text: '', images: [], columns: 3 }],
-          },
+          { id: 'pair1-t1', name: '갤러리', kind: 'sections', timelines: [], logs: [], sections: [{ id: 'pair1-s0', title: '', en: '', rows: [], text: '', images: [], columns: 3 }] },
+          { id: 'pair1-t2', name: 'Questions', kind: 'sections', timelines: [], logs: [], sections: [{ id: 'pair1-s1', title: 'Q & A', en: 'QUESTIONS', rows: [], text: '', images: [] }] },
+          { id: 'pair1-t3', name: 'AU', kind: 'sections', timelines: [], logs: [], sections: [{ id: 'pair1-s2', title: 'AU', en: 'ALTERNATE', rows: [], text: '', images: [] }] },
         ],
       },
     ],
@@ -103,6 +98,17 @@ export function defaultPair(): PairDoc {
 
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
 const sz = (v: unknown): 1 | 2 | 3 => (v === 1 || v === 3 ? v : 2);
+const numIn = (v: unknown, d: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+function normCard(c: Partial<PairCard>): PairCard {
+  const r = c.radar;
+  return {
+    name: str(c.name), age: str(c.age), gender: str(c.gender),
+    rows: Array.isArray(c.rows) ? c.rows.map(x => ({ label: str(x?.label), value: str(x?.value) })) : [],
+    radar: r && Array.isArray(r.axes) && r.axes.length
+      ? { max: numIn(r.max, 10, 1, 9999), axes: r.axes.map(a => ({ label: str(a?.label), value: numIn(a?.value, 0, 0, 9999) })) }
+      : undefined,
+  };
+}
 
 function normalize(raw: unknown): PairDoc {
   const d = defaultPair();
@@ -117,8 +123,9 @@ function normalize(raw: unknown): PairDoc {
           id,
           name: str(p?.name), en: str(p?.en), thumb: str(p?.thumb), relation: str(p?.relation), color: str(p?.color),
           members: Array.isArray(p?.members)
-            ? p.members.slice(0, 4).map(m => ({
+            ? p.members.slice(0, 5).map(m => ({
               oc: str(m?.oc) || undefined, name: str(m?.name), en: str(m?.en), thumb: str(m?.thumb), link: str(m?.link),
+              card: m?.card ? normCard(m.card) : undefined,
             }))
             : [],
           portraits: Array.isArray(p?.portraits) ? p.portraits.map(x => str(x)) : [],
@@ -130,6 +137,12 @@ function normalize(raw: unknown): PairDoc {
               script: str(s?.script), color: str(s?.color),
             }))
             : [{ id: `${id}-st0`, label: '기본', image: '' }],
+          stickers: Array.isArray(p?.stickers)
+            ? p.stickers.filter(s => s && typeof s.image === 'string' && s.image).map((s, si) => ({
+              id: str(s.id, `${id}-sk${si}`), image: s.image, x: numIn(s.x, 50, 0, 100), y: numIn(s.y, 50, 0, 100),
+              w: numIn(s.w, 16, 3, 100), rot: numIn(s.rot, 0, -180, 180), z: numIn(s.z, si + 1, -999, 999),
+            }))
+            : [],
           script: str(p?.script), desc: str(p?.desc),
           stamp: { title: str(p?.stamp?.title), text: str(p?.stamp?.text) },
           date: { big: str(p?.date?.big), sub: str(p?.date?.sub), small: str(p?.date?.small) },
@@ -199,10 +212,17 @@ export function usePair(): [PairDoc, (next: PairDoc) => void, boolean] {
 }
 
 export function blankPair(id: string): Pair {
+  const sec = (sid: string, title: string, en: string) => ({ id: `${id}-${sid}`, title, en, rows: [], text: '', images: [] });
   return {
-    id, name: '', en: '', thumb: '', relation: '', color: '', members: [], portraits: [],
+    id, name: '', en: '', thumb: '', relation: '', color: '', members: [{ oc: '' }, { oc: '' }], portraits: [],
     standings: [{ id: `${id}-st0`, label: '기본', image: '' }],
     script: '', desc: '', stamp: { title: '', text: '' }, date: { big: '', sub: '', small: '' },
-    tabs: [],
+    stickers: [],
+    tabs: [
+      { id: `${id}-t0`, name: '타임라인', kind: 'timeline', sections: [], logs: [], timelines: [{ id: `${id}-tl0`, name: '본편', events: [] }] },
+      { id: `${id}-t1`, name: '갤러리', kind: 'sections', timelines: [], logs: [], sections: [{ ...sec('s0', '', ''), columns: 3 }] },
+      { id: `${id}-t2`, name: 'Questions', kind: 'sections', timelines: [], logs: [], sections: [sec('s1', 'Q & A', 'QUESTIONS')] },
+      { id: `${id}-t3`, name: 'AU', kind: 'sections', timelines: [], logs: [], sections: [sec('s2', 'AU', 'ALTERNATE')] },
+    ],
   };
 }

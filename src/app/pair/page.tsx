@@ -9,19 +9,19 @@
  * 내용은 전부 설정 한 칸(ohome.pair.v1)에 저장되고, 관리자는 ✎ EDIT으로 이 자리에서 고친다.
  * 멤버는 OC 목록의 캐릭터(눌러서 프로필로 이동) 또는 직접 적은 외부 캐릭터(최대 4명)다.
  */
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import './pair.css';
 import { useAuth } from '@/lib/auth';
 import { useOc, OcChar } from '@/lib/ocStore';
 import {
   usePair, defaultPair, blankPair,
-  PairDoc, Pair, PairMember, PairStanding, PairTab, PairTabKind, PairTimeline, PairEvent, PairLog, PairSpeaker,
+  PairDoc, Pair, PairMember, PairCard, PairRadar, PairSticker, PairStanding, PairTab, PairTabKind, PairTimeline, PairEvent, PairLog, PairSpeaker,
 } from '@/lib/pairStore';
 import { newId } from '@/lib/postStore';
 import {
   SectionsView, SectionsEditor, ImageField, ColorField, Thumb, BgBox, Pic, NavLink, RelCard, Upload, Fld, EdTabs, SlugField, BackBtn, IconBtn,
-  safeHref, themeVars, move, patchAt, removeAt, uniqueId,
+  safeHref, move, patchAt, removeAt, uniqueId,
 } from '@/components/owner/shared';
 import { KInput, KTextarea, KStep } from '@/components/ui/Kit';
 import { Lightbox } from '@/components/ui/Lightbox';
@@ -33,15 +33,15 @@ const padTo = (a: string[], n: number): string[] => Array.from({ length: Math.ma
 
 const thumbOf = (c: OcChar) => c.thumb || c.versions[0]?.image || '';
 
-interface MemberInfo { name: string; en: string; thumb: string; href: string }
+interface MemberInfo { name: string; en: string; thumb: string; art: string; href: string }
 /** 멤버 하나의 이름·이미지·이동 주소 — OC 멤버는 OC 목록에서 찾아온다 */
 function memberInfo(m: PairMember, chars: OcChar[]): MemberInfo {
   if (m.oc) {
     const c = chars.find(x => x.id === m.oc);
-    if (c) return { name: c.name, en: c.en ?? '', thumb: thumbOf(c), href: `/oc/${encodeURIComponent(c.id)}` };
-    return { name: m.name || m.oc, en: m.en ?? '', thumb: m.thumb ?? '', href: '' };
+    if (c) return { name: c.name, en: c.en ?? '', thumb: thumbOf(c), art: c.versions[0]?.image || c.thumb || '', href: `/oc/${encodeURIComponent(c.id)}` };
+    return { name: m.name || m.oc, en: m.en ?? '', thumb: m.thumb ?? '', art: m.thumb ?? '', href: '' };
   }
-  return { name: m.name ?? '', en: m.en ?? '', thumb: m.thumb ?? '', href: safeHref(m.link) ?? '' };
+  return { name: m.name ?? '', en: m.en ?? '', thumb: m.thumb ?? '', art: m.thumb ?? '', href: safeHref(m.link) ?? '' };
 }
 
 /* ---------- 보기: 목록 ---------- */
@@ -212,102 +212,195 @@ function Logs({ logs }: { logs: PairLog[] }) {
 
 /* ---------- 보기: 페어 화면 ---------- */
 
-function Portrait({ info, img }: { info: MemberInfo; img?: string }) {
-  const inner = (
-    <>
-      <BgBox src={img || info.thumb} className="pr-portrait-img">
-        {info.href && <span className="pr-portrait-go">PROFILE →</span>}
-      </BgBox>
-      <span className="pr-portrait-name">
-        <strong>{info.name}</strong>
-        {info.en && <span>{info.en}</span>}
-      </span>
-    </>
+/* ---------- 보기: 타로카드 · 칩 · 스티커 ---------- */
+
+/** 다각형(레이더) 스테이터스 — 축이 3개 이상일 때 */
+function Radar({ radar }: { radar: PairRadar }) {
+  const n = radar.axes.length;
+  const R = 40, cx = 60, cy = 58;
+  const pt = (i: number, f: number): [number, number] => {
+    const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+    return [cx + R * f * Math.cos(a), cy + R * f * Math.sin(a)];
+  };
+  const poly = (fs: number[]) => fs.map((f, i) => pt(i, f).join(',')).join(' ');
+  const vals = radar.axes.map(a => Math.min(1, Math.max(0, a.value / Math.max(radar.max, 1))));
+  return (
+    <svg className="tr-radar" viewBox="0 0 120 116" aria-hidden>
+      {[0.34, 0.67, 1].map(f => <polygon key={f} points={poly(radar.axes.map(() => f))} className="rg" />)}
+      {radar.axes.map((_, i) => <line key={i} x1={cx} y1={cy} x2={pt(i, 1)[0]} y2={pt(i, 1)[1]} className="rl" />)}
+      <polygon points={poly(vals)} className="rv" />
+      {radar.axes.map((a, i) => {
+        const [x, y] = pt(i, 1.28);
+        return <text key={i} x={x} y={y} className="rt" textAnchor="middle" dominantBaseline="middle">{a.label}</text>;
+      })}
+    </svg>
   );
-  return info.href
-    ? <NavLink className="pr-portrait" href={info.href} title={`${info.name} 프로필 보기`}>{inner}</NavLink>
-    : <div className="pr-portrait">{inner}</div>;
 }
 
-function PairProfile({ pair, doc, chars, actions }: { pair: Pair; doc: PairDoc; chars: OcChar[]; actions?: React.ReactNode }) {
-  const [tab, setTab] = useState(0);          // 0 = 커버, 1~ = pair.tabs
-  const [si, setSi] = useState(0);            // 스탠딩 버전
+function TarotCard({ info, art, card, i, n, flipped, onFlip }: {
+  info: MemberInfo; art: string; card?: PairCard; i: number; n: number; flipped: boolean; onFlip: () => void;
+}) {
+  const t = i - (n - 1) / 2;   // 가운데가 0 — 부채꼴로 펼친다
+  const name = card?.name || info.name;
+  return (
+    <div className={`tr-card${flipped ? ' is-flip' : ''}`} role="button" tabIndex={0} aria-pressed={flipped}
+      style={{ '--t': t, '--tn': n <= 2 ? 0.7 : 1 } as React.CSSProperties}
+      onClick={onFlip} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onFlip(); } }}>
+      <div className="tr-in">
+        {/* 앞 — 스탠딩 */}
+        <div className="tr-face tr-front">
+          <span className="tr-suit tl">♠</span><span className="tr-suit br">♥</span>
+          <div className="tr-art">{art ? <Pic src={art} alt={info.name} /> : <span className="tr-art-ph">STANDING</span>}</div>
+          <div className="tr-nm">{info.name || '이름'}</div>
+        </div>
+        {/* 뒤 — 간단한 소개 (이름·나이·성별 + 마음대로) */}
+        <div className="tr-face tr-back">
+          <div className="tr-b-name">{name || '이름'}</div>
+          <div className="tr-b-sub">{[card?.age ? `${card.age}` : '—', card?.gender || '—'].join(' · ')}</div>
+          <span className="tr-b-line" />
+          {(card?.rows ?? []).filter(r => r.label || r.value).map((r, k) => (
+            <div className="tr-b-row" key={k}><span>{r.label}</span><b>{r.value}</b></div>
+          ))}
+          {card?.radar && card.radar.axes.length >= 3 && <Radar radar={card.radar} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const CHIP_COLORS: [string, string][] = [['#c8102e', '#fff'], ['#1b66b3', '#fff'], ['#c9772a', '#fff'], ['#d9dede', '#222'], ['#2a2a30', '#fff']];
+
+function PairProfile({ pair, doc, chars, isAdmin, onEdit, onSaveStickers }: {
+  pair: Pair; doc: PairDoc; chars: OcChar[]; isAdmin: boolean; onEdit: () => void; onSaveStickers: (s: PairSticker[]) => void;
+}) {
+  const [tab, setTab] = useState(0);                 // 0 = 메인(카드), 1~ = pair.tabs
+  const [flip, setFlip] = useState<number[]>([]);
   const [lb, setLb] = useState<{ srcs: string[]; i: number } | null>(null);
-  const mems = pair.members.slice(0, 4).map(m => memberInfo(m, chars));
-  const stands: PairStanding[] = pair.standings.length ? pair.standings : [{ id: 'st0', label: '', image: '' }];
-  const st = stands[si] ?? stands[0];
-  const multi = stands.length > 1;
-  const half = Math.ceil(mems.length / 2);
-  const left = mems.slice(0, half);
-  const right = mems.slice(half);
-  const script = st.script || pair.script || pair.en || '';
+  const [stMode, setStMode] = useState(false);       // 스티커 붙이기
+  const [draft, setDraft] = useState<PairSticker[]>(pair.stickers ?? []);
+  const [sel, setSel] = useState<string>('');
+  const stageRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: string; px: number; py: number; x: number; y: number } | null>(null);
+
+  const members = pair.members.slice(0, 5);
+  const infos = members.map(m => memberInfo(m, chars));
   const t: PairTab | undefined = tab > 0 ? pair.tabs[tab - 1] : undefined;
-  const wide = t?.kind === 'timeline' || t?.kind === 'logs';
-  const hasStamp = !!(pair.stamp.title || pair.stamp.text || multi);
-  const dt = pair.date;
+  const mainLabel = doc.coverTab && doc.coverTab !== 'Cover' ? doc.coverTab : '메인화면';
+  const labels = [mainLabel, ...pair.tabs.map(x => x.name || '(이름 없음)')];
+  const stickers = stMode ? draft : (pair.stickers ?? []);
+  const cur = draft.find(s => s.id === sel);
+
+  const toggleFlip = (i: number) => setFlip(f => (f.includes(i) ? f.filter(x => x !== i) : [...f, i]));
+  const patchSt = (id: string, p: Partial<PairSticker>) => setDraft(d => d.map(s => (s.id === id ? { ...s, ...p } : s)));
+  const topZ = () => draft.reduce((m, s) => Math.max(m, s.z), 0) + 1;
+
+  // 스티커 끌기 — 포인터 이벤트로 위치(%)를 바꾼다
+  const onDown = (e: React.PointerEvent, s: PairSticker) => {
+    if (!stMode) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setSel(s.id);
+    drag.current = { id: s.id, px: e.clientX, py: e.clientY, x: s.x, y: s.y };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const box = stageRef.current?.getBoundingClientRect();
+    if (!d || !box) return;
+    patchSt(d.id, {
+      x: Math.min(100, Math.max(0, d.x + ((e.clientX - d.px) / box.width) * 100)),
+      y: Math.min(100, Math.max(0, d.y + ((e.clientY - d.py) / box.height) * 100)),
+    });
+  };
+  const onUp = () => { drag.current = null; };
+
+  const finishStickers = (save: boolean) => {
+    if (save) onSaveStickers(draft);
+    else setDraft(pair.stickers ?? []);
+    setStMode(false);
+    setSel('');
+  };
 
   return (
-    <div className="pr-cover cx-theme" style={{ ...themeVars(st.color || pair.color), '--stand-size': `${st.size ?? pair.standingSize ?? 800}px` } as React.CSSProperties}>
-      <div className={`pr-frame${t ? ' is-detail' : ''}${wide ? ' is-wide' : ''}`}>
-        <div className={`pr-side pr-side--l${left.length > 1 ? ' is-stacked' : ''}`}>
-          {left.map((m, i) => <Portrait key={i} info={m} img={pair.portraits[i]} />)}
-        </div>
-        {right.length > 0 && (
-          <div className={`pr-side pr-side--r${right.length > 1 ? ' is-stacked' : ''}`}>
-            {right.map((m, i) => <Portrait key={i} info={m} img={pair.portraits[half + i]} />)}
-          </div>
-        )}
-        {script && <p className="pr-script" key={script}>{script}</p>}
-
-        <figure className="pr-stand">
-          {st.image
-            ? <Pic key={`${st.id}-${st.image}`} src={st.image} alt={`${pair.name} ${st.label}`} className="pr-stand-img" />
-            : <div className="pr-stand-ph">{(st.label || 'PAIR')} STANDING</div>}
-        </figure>
-
-        <div className="pr-title">
-          {pair.relation && <span className="pr-rel">{pair.relation}</span>}
-          <h2 className="pr-name">{pair.name}</h2>
-          <p className="pr-en">{mems.map(m => m.name).join('  ×  ')}</p>
-          {pair.desc && <p className="pr-desc">{pair.desc}</p>}
-        </div>
-
-        {hasStamp && (
-          <div className={`pr-stamp${multi ? ' is-clickable' : ''}`} title={multi ? '눌러서 스탠딩 바꾸기' : undefined}
-            onClick={multi ? () => setSi((si + 1) % stands.length) : undefined}>
-            {pair.stamp.title && <strong>{pair.stamp.title}</strong>}
-            {pair.stamp.text && <span>{pair.stamp.text}</span>}
-            {multi && <span className="pr-stamp-ver">{st.label ? `${st.label}  ` : ''}{si + 1} / {stands.length}</span>}
-          </div>
-        )}
-
-        {(dt.big || dt.sub || dt.small) && (
-          <div className="pr-date">
-            {dt.big && <strong className="pr-date-big">{dt.big}</strong>}
-            {dt.sub && <span className="pr-date-sub">{dt.sub}</span>}
-            {dt.small && <span className="pr-date-small">{dt.small}</span>}
-          </div>
-        )}
-
-        {t && (
-          <div className="pr-detail" key={t.id}>
-            <p className="pr-detail-title">{t.name}</p>
-            {t.kind === 'timeline' && <Timeline timelines={t.timelines} />}
-            {t.kind === 'logs' && <Logs logs={t.logs} />}
-            {t.kind === 'sections' && <SectionsView sections={t.sections} onOpen={(srcs, i) => setLb({ srcs, i })} />}
-          </div>
-        )}
+    <div className="tr-table" ref={stageRef}>
+      {/* 왼쪽 위 — 뒤로가기 (로그인하면 편집 · 스티커 버튼도) */}
+      <div className="tr-topleft">
+        <BackBtn href="/pair" />
+        {isAdmin && <IconBtn title="이 페어 수정" onClick={onEdit}>✎</IconBtn>}
+        {isAdmin && <IconBtn title="스티커 붙이기" onClick={() => { setDraft(pair.stickers ?? []); setStMode(true); setTab(0); }}>🖼</IconBtn>}
       </div>
 
-      <div className="pr-foot">
-        <div className="pr-foot-l">{actions}</div>
-        <nav className="pr-nav">
-          {[doc.coverTab || 'Cover', ...pair.tabs.map(x => x.name)].map((name, i) => (
-            <button key={i} type="button" className={`pr-nav-btn${i === tab ? ' is-active' : ''}`} onClick={() => setTab(i)}>{name}</button>
-          ))}
-        </nav>
-        <div />
+      {/* 타로카드 부채꼴 — 눌러서 뒤집는다 */}
+      <div className={`tr-fan${t ? ' is-dim' : ''}`}>
+        {members.map((m, i) => (
+          <TarotCard key={i} info={infos[i]} art={pair.portraits[i] || infos[i].art} card={m.card} i={i} n={members.length}
+            flipped={flip.includes(i)} onFlip={() => toggleFlip(i)} />
+        ))}
+        {members.length === 0 && <p className="tr-empty">멤버를 등록해 주세요 (수정 → 멤버)</p>}
       </div>
+
+      {/* 가운데 아래 — 페어 이름과 소개 */}
+      <div className={`tr-title${t ? ' is-dim' : ''}`}>
+        <h2>{pair.name || '페어 이름'}</h2>
+        {pair.desc && <p>{pair.desc}</p>}
+      </div>
+
+      {/* 스티커 */}
+      <div className={`tr-stickers${stMode ? ' is-edit' : ''}`}>
+        {stickers.slice().sort((a, b) => a.z - b.z).map(s => (
+          <div key={s.id} className={`tr-sticker${s.id === sel && stMode ? ' is-sel' : ''}`}
+            style={{ left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}cqw`, transform: `translate(-50%, -50%) rotate(${s.rot}deg)`, zIndex: s.z }}
+            onPointerDown={e => onDown(e, s)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+            <Pic src={s.image} alt="" />
+          </div>
+        ))}
+      </div>
+
+      {/* 스티커 편집 막대 */}
+      {stMode && (
+        <div className="tr-sbar" onPointerDown={e => e.stopPropagation()}>
+          <Upload multiple onRefs={r => {
+            const z0 = topZ();
+            const add = r.map((image, k) => ({ id: `sk-${newId()}`, image, x: 50 + k * 4, y: 50 + k * 4, w: 16, rot: 0, z: z0 + k }));
+            setDraft(d => [...d, ...add]);
+            setSel(add[add.length - 1].id);
+          }}>＋ 스티커 올리기</Upload>
+          {cur ? (
+            <>
+              <label className="tr-rg">크기<input type="range" min={4} max={60} value={cur.w} onChange={e => patchSt(cur.id, { w: Number(e.target.value) })} /></label>
+              <label className="tr-rg">회전<input type="range" min={-180} max={180} value={cur.rot} onChange={e => patchSt(cur.id, { rot: Number(e.target.value) })} /></label>
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => patchSt(cur.id, { z: topZ() })}>맨 앞으로</button>
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => patchSt(cur.id, { z: Math.min(...draft.map(s => s.z)) - 1 })}>맨 뒤로</button>
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => { setDraft(d => d.filter(s => s.id !== cur.id)); setSel(''); }}>삭제</button>
+            </>
+          ) : <span className="cx-lb">스티커를 눌러 고르고, 끌어서 옮겨요</span>}
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn btn-dark cx-mini" onClick={() => finishStickers(true)}>완료</button>
+          <button type="button" className="btn btn-ghost cx-mini" onClick={() => finishStickers(false)}>취소</button>
+        </div>
+      )}
+
+      {/* 탭 내용 — 칩을 누르면 가운데에 열린다 */}
+      {t && (
+        <div className={`tr-panel cx-theme${t.kind !== 'sections' ? ' is-wide' : ''}`} key={t.id}>
+          <p className="tr-panel-title">{t.name}</p>
+          {t.kind === 'timeline' && <Timeline timelines={t.timelines} />}
+          {t.kind === 'logs' && <Logs logs={t.logs} />}
+          {t.kind === 'sections' && <SectionsView sections={t.sections} onOpen={(srcs, i) => setLb({ srcs, i })} />}
+        </div>
+      )}
+
+      {/* 아래 — 카지노 칩 모양의 페어 메뉴 */}
+      <nav className="tr-chips" aria-label="페어 메뉴">
+        {labels.map((name, i) => {
+          const [bg, fg] = CHIP_COLORS[i % CHIP_COLORS.length];
+          return (
+            <button key={i} type="button" className={`tr-chip${i === tab ? ' is-active' : ''}`}
+              style={{ '--chip-c': bg, '--chip-t': fg } as React.CSSProperties} onClick={() => setTab(i)}>
+              <span>{name}</span>
+            </button>
+          );
+        })}
+      </nav>
       {lb && <Lightbox srcs={lb.srcs} index={lb.i} onClose={() => setLb(null)} />}
     </div>
   );
@@ -320,18 +413,72 @@ type SetPair = (fn: (p: Pair) => Partial<Pair>) => void;
 type PSub = 'basic' | 'members' | 'stand' | 'deco' | 'tabs';
 const PSUBS: { key: PSub; label: string }[] = [
   { key: 'basic', label: '기본 정보' },
-  { key: 'members', label: '멤버' },
-  { key: 'stand', label: '스탠딩' },
-  { key: 'deco', label: '도장 · 날짜' },
-  { key: 'tabs', label: '탭 (타임라인·로그…)' },
+  { key: 'members', label: '멤버 · 카드' },
+  { key: 'tabs', label: '탭 (타임라인·갤러리…)' },
 ];
+
+/** 멤버의 이름 — 카드 뒷면 이름칸 안내에 쓴다 */
+function memberInfoName(m: PairMember, chars: OcChar[]): string {
+  return memberInfo(m, chars).name;
+}
+
+/** 타로카드 뒷면 편집 — 이름·나이·성별은 꼭, 나머지(줄·다각형 스테이터스)는 마음대로 */
+function CardBackEditor({ card, defName, onChange }: { card?: PairCard; defName: string; onChange: (fn: (c: PairCard) => PairCard) => void }) {
+  const c: PairCard = card ?? { name: '', age: '', gender: '', rows: [] };
+  const setRow = (ri: number, p: Partial<{ label: string; value: string }>) => onChange(x => ({ ...x, rows: patchAt(x.rows, ri, p) }));
+  const setAxis = (ai: number, p: Partial<{ label: string; value: number }>) =>
+    onChange(x => (x.radar ? { ...x, radar: { ...x.radar, axes: patchAt(x.radar.axes, ai, p) } } : x));
+  return (
+    <details className="ed-rel">
+      <summary className="cx-lb" style={{ cursor: 'pointer', fontWeight: 700 }}>카드 뒷면 (눌렀을 때 뒤집혀서 보이는 소개)</summary>
+      <div className="ed-grid" style={{ marginTop: 10 }}>
+        <Fld label="이름 *"><KInput placeholder={defName || '이름'} value={c.name ?? ''} onChange={e => { const v = e.target.value; onChange(x => ({ ...x, name: v })); }} /></Fld>
+        <Fld label="나이 *"><KInput placeholder="예: 27세" value={c.age ?? ''} onChange={e => { const v = e.target.value; onChange(x => ({ ...x, age: v })); }} /></Fld>
+        <Fld label="성별 *"><KInput placeholder="예: 남" value={c.gender ?? ''} onChange={e => { const v = e.target.value; onChange(x => ({ ...x, gender: v })); }} /></Fld>
+      </div>
+      <span className="cx-lb" style={{ display: 'block', margin: '10px 0 4px' }}>그 밖의 줄 — 취미, 좋아하는 것, 한마디 등 마음대로</span>
+      {c.rows.map((r, ri) => (
+        <div className="cx-row" key={ri} style={{ marginBottom: 6 }}>
+          <KInput placeholder="이름 (예: 취미)" value={r.label} style={{ maxWidth: 150 }} onChange={e => { const v = e.target.value; setRow(ri, { label: v }); }} />
+          <KInput placeholder="내용" value={r.value} onChange={e => { const v = e.target.value; setRow(ri, { value: v }); }} />
+          <button type="button" className="btn btn-ghost cx-mini" onClick={() => onChange(x => ({ ...x, rows: removeAt(x.rows, ri) }))}>✕</button>
+        </div>
+      ))}
+      <button type="button" className="btn btn-ghost cx-mini" onClick={() => onChange(x => ({ ...x, rows: [...x.rows, { label: '', value: '' }] }))}>＋ 줄 추가</button>
+
+      <div className="cx-row" style={{ marginTop: 12 }}>
+        <span className="cx-lb">다각형 스테이터스</span>
+        {c.radar
+          ? <button type="button" className="btn btn-ghost cx-mini" onClick={() => onChange(x => ({ ...x, radar: undefined }))}>끄기</button>
+          : <button type="button" className="btn btn-ghost cx-mini" onClick={() => onChange(x => ({ ...x, radar: { max: 10, axes: ['힘', '민첩', '지능', '매력', '운'].map(label => ({ label, value: 5 })) } }))}>켜기 (5각형으로 시작)</button>}
+      </div>
+      {c.radar && (
+        <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
+          <div className="cx-row">
+            <span className="cx-lb">가득 차는 값</span>
+            <KStep value={c.radar.max} min={1} max={9999} step={1} onChange={v => onChange(x => (x.radar ? { ...x, radar: { ...x.radar, max: v } } : x))} />
+          </div>
+          {c.radar.axes.map((a, ai) => (
+            <div className="cx-row" key={ai}>
+              <KInput placeholder="축 이름" value={a.label} style={{ maxWidth: 150 }} onChange={e => { const v = e.target.value; setAxis(ai, { label: v }); }} />
+              <KStep value={a.value} min={0} max={c.radar!.max} step={1} onChange={v => setAxis(ai, { value: v })} />
+              <button type="button" className="btn btn-ghost cx-mini" onClick={() => onChange(x => (x.radar ? { ...x, radar: { ...x.radar, axes: removeAt(x.radar.axes, ai) } } : x))}>✕</button>
+            </div>
+          ))}
+          <div><button type="button" className="btn btn-ghost cx-mini"
+            onClick={() => onChange(x => (x.radar ? { ...x, radar: { ...x.radar, axes: [...x.radar.axes, { label: '', value: 0 }] } } : x))}>＋ 축 추가 (3개 이상이면 그려져요)</button></div>
+        </div>
+      )}
+    </details>
+  );
+}
 
 function MembersEditor({ pair, setPair, chars }: { pair: Pair; setPair: SetPair; chars: OcChar[] }) {
   const setMem = (mi: number, fn: (m: PairMember) => Partial<PairMember>) =>
     setPair(p => ({ members: p.members.map((x, k) => (k === mi ? { ...x, ...fn(x) } : x)) }));
   return (
     <div className="ed-card">
-      <div className="ed-card-h"><b>멤버</b><span>최대 4명 — OC에서 만든 캐릭터를 눌러 고르면 이름·이미지가 따라오고, 누르면 그 프로필로 이동해요</span></div>
+      <div className="ed-card-h"><b>멤버 · 타로카드</b><span>2~5명 — OC 캐릭터를 눌러 고르면 이름·스탠딩이 따라와요. 카드를 누르면 뒤집혀서 아래 「카드 뒷면」이 보여요</span></div>
       {pair.members.map((m, mi) => (
         <div className="ed-rel" key={mi}>
           <div className="cx-row">
@@ -359,11 +506,12 @@ function MembersEditor({ pair, setPair, chars }: { pair: Pair; setPair: SetPair;
             </div>
           )}
           {m.oc === undefined && <ImageField label="이미지" value={m.thumb} onChange={x => setMem(mi, () => ({ thumb: x }))} />}
-          <ImageField label="클로즈업" value={pair.portraits[mi]}
+          <ImageField label="카드 이미지 (스탠딩 · 비우면 캐릭터 이미지)" value={pair.portraits[mi]}
             onChange={x => setPair(p => ({ portraits: padTo(p.portraits, Math.max(p.members.length, mi + 1)).map((v, k) => (k === mi ? x : v)) }))} />
+          <CardBackEditor card={m.card} defName={memberInfoName(m, chars)} onChange={fn => setMem(mi, x => ({ card: fn(x.card ?? { name: '', age: '', gender: '', rows: [] }) }))} />
         </div>
       ))}
-      {pair.members.length < 4 && (
+      {pair.members.length < 5 && (
         <div><button type="button" className="btn btn-ghost cx-mini"
           onClick={() => setPair(p => ({ members: [...p.members, { oc: chars[0]?.id ?? '' }] }))}>＋ 멤버 추가</button></div>
       )}
@@ -579,8 +727,7 @@ function PairEditor1({ pair, setPair, chars }: { pair: Pair; setPair: SetPair; c
             {txt('이름', pair.name, x => ({ name: x }))}
             {txt('영문 이름', pair.en, x => ({ en: x }), '목록 카드와 배경 글씨에 쓰여요')}
             {txt('관계', pair.relation, x => ({ relation: x }), '예: 연인, 소꿉친구')}
-            {txt('배경 글씨', pair.script, x => ({ script: x }), '비우면 영문 이름')}
-            <Fld label="한 줄 소개" wide>
+            <Fld label="소개말 (페어 이름 아래에 작게)" wide>
               <KTextarea value={pair.desc ?? ''} style={{ minHeight: 56 }} onChange={e => { const x = e.target.value; setPair(() => ({ desc: x })); }} />
             </Fld>
           </div>
@@ -592,25 +739,6 @@ function PairEditor1({ pair, setPair, chars }: { pair: Pair; setPair: SetPair; c
       )}
 
       {sub === 'members' && <MembersEditor pair={pair} setPair={setPair} chars={chars} />}
-      {sub === 'stand' && <StandingsEditor pair={pair} setPair={setPair} />}
-
-      {sub === 'deco' && (
-        <div className="ed-card">
-          <div className="ed-card-h"><b>동그란 도장 · 오른쪽 아래 날짜</b><span>커버 장식 — 비우면 숨겨져요</span></div>
-          <div className="ed-grid">
-            {txt('도장 제목', pair.stamp.title, x => ({ stamp: { ...pair.stamp, title: x } }))}
-            {txt('큰 숫자', pair.date.big, x => ({ date: { ...pair.date, big: x } }), '예: 01')}
-            <Fld label="도장 글 (줄바꿈 가능)">
-              <KTextarea value={pair.stamp.text ?? ''} style={{ minHeight: 56 }} onChange={e => { const x = e.target.value; setPair(p => ({ stamp: { ...p.stamp, text: x } })); }} />
-            </Fld>
-            <div className="ed-grid" style={{ gap: 12 }}>
-              {txt('필기체', pair.date.sub, x => ({ date: { ...pair.date, sub: x } }), '예: January')}
-              {txt('작은 글씨', pair.date.small, x => ({ date: { ...pair.date, small: x } }), '예: 2026.01')}
-            </div>
-          </div>
-        </div>
-      )}
-
       {sub === 'tabs' && <PairTabsEditor pair={pair} setPair={setPair} />}
     </div>
   );
@@ -743,16 +871,9 @@ function PairInner() {
 
   const fit = !!pair && !mode;   // 페어 화면은 화면 높이에 딱 맞춰서 스크롤바가 생기지 않게 한다
 
-  const profileActions = pair && (
-    <>
-      <BackBtn href="/pair" />
-      {isAdmin && <IconBtn title="이 페어 수정" onClick={() => editOne(pair.id)}>✎</IconBtn>}
-    </>
-  );
-
   return (
-    <section className={`page${fit ? ' cx-fit' : ''}`}>
-      {/* 제목·안내 문구는 두지 않는다 — 버튼(뒤로가기·수정, 목록 편집·추가)은 왼쪽 아래 */}
+    <section className={`page${fit ? ' cx-fit cx-wide' : ''}`}>
+      {/* 제목·안내 문구는 두지 않는다 — 목록의 버튼은 목록 아래 왼쪽, 페어 화면의 버튼은 왼쪽 위 */}
       {loaded && (mode
         ? (
           <>
@@ -766,7 +887,9 @@ function PairInner() {
           </>
         )
         : pair
-          ? <PairProfile key={pair.id} pair={pair} doc={doc} chars={oc.chars} actions={profileActions} />
+          ? <PairProfile key={pair.id} pair={pair} doc={doc} chars={oc.chars} isAdmin={isAdmin}
+            onEdit={() => editOne(pair.id)}
+            onSaveStickers={sts => { save({ ...doc, pairs: doc.pairs.map(p => (p.id === pair.id ? { ...p, stickers: sts } : p)) }); toast('스티커가 저장되었습니다'); }} />
           : (
             <>
               <PairList doc={doc} chars={oc.chars} />

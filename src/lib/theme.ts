@@ -9,6 +9,8 @@ export type PointTone = 'dark' | 'light';
 
 /** 환경설정에서 항목별로 제어되는 테마 변수 (5.1 상세 설정 항목) */
 export interface ThemeVars {
+  /** 장식 묶음 이름 — 'casino' 처럼 색 말고 무늬·질감까지 바꾸는 기본 제공 테마가 쓴다 (html[data-skin]) */
+  skin?: string;
   // 배경 그라데이션 (시작색 → 끝색)
   bgG1: string; bgG2: string;
   // 배경 확장 (v1.9): 그라데이션/이미지 선택 · 그라데이션 각도 · 이미지(IndexedDB)와 블러
@@ -197,6 +199,34 @@ export const DEFAULT_THEME_STORE: ThemeStore = {
 
 /** 저장해 둔 테마 프리셋 (v1.9 — 드롭다운에서 커스텀으로 적용) */
 export interface ThemePreset { id: string; name: string; vars: ThemeVars }
+
+/**
+ * 카지노 — 기본 제공 테마. 초록(테이블 천) · 빨강(트럼프 하트·칩) · 흰색(카드) · 검정(상단 바·버튼).
+ * 색은 환경설정 > 디자인에서 그대로 고칠 수 있고, 무늬·질감 같은 장식은 skin:'casino'가 켠다.
+ */
+export const CASINO_THEME: ThemeVars = {
+  skin: 'casino',
+  bgG1: '#13814c', bgG2: '#06301d',
+  bgType: 'gradient', bgAngle: 165, bgBlur: 0,
+  cardBg: '#ffffff', cardFg: '#111111',
+  topBg: '#0b0b0c', topFg: '#cfcfcf', topHv: '#ffffff', topBrand: '#ffffff',
+  ddBg: '#141414', ddFg: '#d6d6d6', ddHv: '#ffffff',
+  pageTitle: '#ffffff', pageDesc: '#cfe6d9',
+  bgmBg: '#0b0b0c', bgmFg: '#ffffff', bgmIc: '#d6d6d6', bgmVol: '#ffffff',
+  sbThumb: '#c8102e', sbBd: '#06301d',
+  searchBg: '#ffffff', searchFg: '#111111', searchIc: '#666666', searchBd: '#d0d0d0',
+  btnDark: '#111111', btnDarkFg: '#ffffff', btnDarkHv: '#c8102e',
+  memoBoard: '#0b5a35', memoBoardBd: '#0f6b3f',
+  tabBg: '#0b0b0c', tabFg: '#cfcfcf', tabOnBg: '#c8102e', tabOnFg: '#ffffff',
+  cropBg: '#e9e9e9',
+  accent: '#c8102e', accentSoft: '#e3566b',
+  radius: 14, radiusS: 9, shadow: 100, ddShadow: 100,
+};
+
+/** 기본 제공 테마 — 환경설정 > 디자인의 「저장한 테마」 목록 맨 앞에 나오고, 지울 수 없다 */
+export const BUILTIN_PRESETS: ThemePreset[] = [
+  { id: 'builtin-casino', name: '카지노 (기본 제공)', vars: CASINO_THEME },
+];
 
 /** ThemeVars → CSS 변수 매핑 (globals.css 의 var() 이름과 1:1) */
 export function themeToCssVars(t: ThemeVars): Record<string, string> {

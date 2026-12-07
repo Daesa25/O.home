@@ -70,9 +70,8 @@ export default function TCharsPage() {
                   <b className="nm" style={{ display: 'block', flex: '1 1 auto', minWidth: 0 }}>{c.name}</b>
                   {c.role && <span className="pill dark" style={{ flex: 'none', marginLeft: 'auto' }}>{c.role}</span>}
                 </div>
-                {/* 별명은 이름 밑, 그 밑에 Scenario · Rule */}
-                {c.nick && <small className="meta" style={{ marginTop: 2 }}>{c.nick}</small>}
-                <small className="meta">{[c.scenario, c.rule].filter(Boolean).join(' · ')}</small>
+                {/* 목록에는 한글 이름 · Role · Scenario · Rule 만 */}
+                <small className="meta" style={{ marginTop: 2 }}>{[c.scenario, c.rule].filter(Boolean).join(' · ')}</small>
                 {c.desc && (
                   <div className="desc">
                     {/* 태그 제거한 일반 텍스트 — 2줄 말줄임 (전체 설명은 상세에서) */}
