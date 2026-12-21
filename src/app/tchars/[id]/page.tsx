@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { useLocalList } from '@/lib/postStore';
 import { TrpgChar, TCHAR_SEED, faceCrop } from '@/lib/tcharStore';
 import { sanitizeHtml } from '@/lib/sanitize';
-import { SectionsView, Pic, BackBtn, IconBtn, usePageIsLight } from '@/components/owner/shared';
+import { SectionsView, Pic, BackBtn, IconBtn, usePageIsLight, accentVars } from '@/components/owner/shared';
 import { TcRelationsView } from '@/components/trpg/tcharParts';
 import { TcInfoView, TcSkillsView } from '@/components/trpg/tcharInfo';
 import { CroppedBlobImg } from '@/components/ui/CropEditor';
@@ -59,7 +59,7 @@ export default function TCharDetailPage() {
   return (
     <section className="page cx-fit cx-wide">
       <div className={`oc-pf cx-theme is-bare tc-stage${faces.length > 1 ? '' : ' no-var'}`}
-        style={{ '--stand-size': '820px', '--bg-op': 0.1, '--sd-w': `${c.sdSize ?? 24}%` } as React.CSSProperties}>
+        style={{ ...accentVars(c.color), '--stand-size': '820px', '--bg-op': 0.1, '--sd-w': `${c.sdSize ?? 24}%` } as React.CSSProperties}>
 
         {/* 왼쪽 위 — 뒤로가기 · 수정(연필) · 삭제 */}
         <div className="tc-topleft">

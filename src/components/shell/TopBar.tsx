@@ -113,11 +113,14 @@ export function TopBar() {
   useEffect(() => {
     const el = barRef.current;
     if (!el) return;
-    const set = () => document.documentElement.style.setProperty('--top-h', `${el.offsetHeight}px`);
+    // 왼쪽 메뉴가 켜진 화면에서는 상단 바가 왼쪽 위에 떠 있어서(고정) 위쪽 자리를 차지하지 않는다 → 0
+    const set = () => document.documentElement.style.setProperty('--top-h', getComputedStyle(el).position === 'fixed' ? '0px' : `${el.offsetHeight}px`);
     set();
     const ro = new ResizeObserver(set);
     ro.observe(el);
-    return () => ro.disconnect();
+    const mo = new MutationObserver(set);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-rail'] });
+    return () => { ro.disconnect(); mo.disconnect(); };
   }, []);
   const measureRef = useRef<HTMLDivElement>(null);
   const [visCount, setVisCount] = useState(menu.length);

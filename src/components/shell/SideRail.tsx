@@ -4,9 +4,11 @@
  *
  *  - 메뉴 관리에서 정한 구성·순서·이름·공개 범위를 그대로 따른다 (TopBar와 같은 buildMenu).
  *  - 글 목록·메인 같은 화면에서는 보이고, 글 안으로 들어가면(예: /oc/주소, /tchars/주소) 숨겨서 넓게 쓴다.
- *  - 지금 있는 곳은 세로 선 위의 점(빨간 칩)으로 표시한다. 점·글자는 움직이지 않는다 —
- *    하위 메뉴는 오른쪽에 뜨는 작은 창으로 보여 줘서 다른 항목이 밀리지 않는다.
- *  - 폭은 좁게(약 120px). 화면이 좁아지면 상단 바 아래의 가로 줄로 바뀐다.
+ *  - 메뉴는 화면 세로 가운데에 놓인다. 알림·로그인(상단 바)은 이 메뉴 위쪽에 모인다.
+ *  - 지금 있는 곳은 세로 선 위의 점(accent 색)으로 표시한다. 점·글자는 움직이지 않는다 —
+ *    하위 메뉴는 마우스를 올리면 오른쪽에 뜨는 작은 창으로 보여 줘서 다른 항목이 밀리지 않는다.
+ *  - 상위 메뉴를 누르면 하위 메뉴 중 맨 위 항목으로 이동한다.
+ *  - 폭은 좁게(약 120px). 화면이 좁아지면(마우스를 올릴 수 없는 화면 포함) 상단의 가로 줄로 바뀌고, 이때는 눌러서 하위 메뉴를 연다.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -71,6 +73,7 @@ export function SideRail() {
 
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const leaveTimer = useRef<number | null>(null);
   const [narrow, setNarrow] = useState(false);
   const [unread, setUnread] = useState<Set<string>>(new Set());
   const boxRef = useRef<HTMLElement>(null);
@@ -120,10 +123,24 @@ export function SideRail() {
     const root = document.documentElement.style;
     root.setProperty('--rail-w', visible && !narrow ? `${RAIL_W}px` : '0px');
     root.setProperty('--rail-h', visible && narrow ? `${BAR_H}px` : '0px');
-    return () => { root.setProperty('--rail-w', '0px'); root.setProperty('--rail-h', '0px'); };
+    const el = document.documentElement;
+    if (visible && !narrow) el.setAttribute('data-rail', '1'); else el.removeAttribute('data-rail');
+    return () => { root.setProperty('--rail-w', '0px'); root.setProperty('--rail-h', '0px'); el.removeAttribute('data-rail'); };
   }, [visible, narrow]);
 
   if (!visible) return null;
+
+  // 마우스를 올리면 열고, 벗어나면 잠깐 있다가 닫는다 (창으로 옮겨 가는 동안 닫히지 않게)
+  const hoverOpen = (key: string) => {
+    if (narrow) return;
+    if (leaveTimer.current) { window.clearTimeout(leaveTimer.current); leaveTimer.current = null; }
+    setOpen(key);
+  };
+  const hoverClose = () => {
+    if (narrow) return;
+    if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
+    leaveTimer.current = window.setTimeout(() => setOpen(null), 140);
+  };
 
   const nav = (href: string) => {
     setOpen(null);
@@ -147,9 +164,15 @@ export function SideRail() {
           const isOn = kids ? kids.some(c => c.href === cur) : item.href === cur;
           const dot = kids ? kids.some(c => unread.has(c.href)) : !!item.href && unread.has(item.href);
           return (
-            <li className={`sr-item${isOn ? ' on' : ''}${open === key ? ' open' : ''}`} key={key}>
-              <button type="button" className="sr-btn" aria-expanded={kids ? open === key : undefined}
-                onClick={() => (kids ? setOpen(o => (o === key ? null : key)) : nav(item.href!))}>
+            <li className={`sr-item${isOn ? ' on' : ''}${open === key ? ' open' : ''}`} key={key}
+              onMouseEnter={() => kids && hoverOpen(key)} onMouseLeave={hoverClose}
+              onFocus={() => kids && hoverOpen(key)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) hoverClose(); }}>
+              <button type="button" className="sr-btn" aria-haspopup={kids ? 'menu' : undefined} aria-expanded={kids ? open === key : undefined}
+                onClick={() => {
+                  if (!kids) { nav(item.href!); return; }
+                  // 넓은 화면: 누르면 하위 메뉴 중 맨 위로 이동 · 좁은 화면(호버 없음): 눌러서 하위 메뉴 열기
+                  if (narrow) setOpen(o => (o === key ? null : key)); else nav(kids[0].href);
+                }}>
                 <i className="sr-dot" aria-hidden />
                 <span className="sr-txt">{item.label}</span>
                 {dot && <small className="sr-nd">●</small>}

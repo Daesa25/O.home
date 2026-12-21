@@ -249,7 +249,6 @@ function TarotCard({ info, art, card, i, n, flipped, onFlip }: {
       <div className="tr-in">
         {/* 앞 — 스탠딩 */}
         <div className="tr-face tr-front">
-          <span className="tr-suit tl">♠</span><span className="tr-suit br">♥</span>
           <div className="tr-art">{art ? <Pic src={art} alt={info.name} /> : <span className="tr-art-ph">STANDING</span>}</div>
           <div className="tr-nm">{info.name || '이름'}</div>
         </div>
@@ -268,7 +267,6 @@ function TarotCard({ info, art, card, i, n, flipped, onFlip }: {
   );
 }
 
-const CHIP_COLORS: [string, string][] = [['#c8102e', '#fff'], ['#1b66b3', '#fff'], ['#c9772a', '#fff'], ['#d9dede', '#222'], ['#2a2a30', '#fff']];
 
 function PairProfile({ pair, doc, chars, isAdmin, onEdit, onSaveStickers }: {
   pair: Pair; doc: PairDoc; chars: OcChar[]; isAdmin: boolean; onEdit: () => void; onSaveStickers: (s: PairSticker[]) => void;
@@ -389,17 +387,11 @@ function PairProfile({ pair, doc, chars, isAdmin, onEdit, onSaveStickers }: {
         </div>
       )}
 
-      {/* 아래 — 카지노 칩 모양의 페어 메뉴 */}
-      <nav className="tr-chips" aria-label="페어 메뉴">
-        {labels.map((name, i) => {
-          const [bg, fg] = CHIP_COLORS[i % CHIP_COLORS.length];
-          return (
-            <button key={i} type="button" className={`tr-chip${i === tab ? ' is-active' : ''}`}
-              style={{ '--chip-c': bg, '--chip-t': fg } as React.CSSProperties} onClick={() => setTab(i)}>
-              <span>{name}</span>
-            </button>
-          );
-        })}
+      {/* 아래 — 페어 메뉴 (전처럼 둥근 알약 버튼) */}
+      <nav className="tr-nav" aria-label="페어 메뉴">
+        {labels.map((name, i) => (
+          <button key={i} type="button" className={`tr-nav-btn${i === tab ? ' is-active' : ''}`} onClick={() => setTab(i)}>{name}</button>
+        ))}
       </nav>
       {lb && <Lightbox srcs={lb.srcs} index={lb.i} onClose={() => setLb(null)} />}
     </div>

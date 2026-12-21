@@ -12,7 +12,7 @@ import { KInput, KStep } from '@/components/ui/Kit';
 import { DragList } from '@/components/ui/DragList';
 import { Modal, useConfirmDelete } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
-import { EdTabs, Fld, TabsEditor, ImageField } from '@/components/owner/shared';
+import { EdTabs, Fld, TabsEditor, ImageField, ColorField } from '@/components/owner/shared';
 import { TcRelationsEditor } from './tcharParts';
 import { TcInfoEditor, TcSkillsEditor, legacyToBoxes } from './tcharInfo';
 import { ImgUrlButton } from '@/components/ui/ImgUrl';
@@ -104,6 +104,7 @@ export function TCharForm({ editId }: { editId?: string }) {
   const [en, setEn] = useState(orig?.en ?? '');
   const [nick, setNick] = useState(orig?.nick ?? '');
   const [intro, setIntro] = useState(orig?.intro ?? '');
+  const [color, setColor] = useState(orig?.color ?? '');
   const [sd, setSd] = useState(orig?.sd ?? '');
   const [sdSize, setSdSize] = useState(orig?.sdSize ?? 24);
   const [gauges, setGauges] = useState<TcGauge[]>(orig?.gauges ?? []);
@@ -135,7 +136,7 @@ export function TCharForm({ editId }: { editId?: string }) {
     hydrated.current = true;
     setName(o.name); setScenario(o.scenario ?? ''); setRule(o.rule ?? ''); setRole(o.role ?? '');
     setDesc(o.desc ?? '');
-    setEn(o.en ?? ''); setNick(o.nick ?? ''); setIntro(o.intro ?? ''); setSd(o.sd ?? ''); setSdSize(o.sdSize ?? 24);
+    setEn(o.en ?? ''); setNick(o.nick ?? ''); setIntro(o.intro ?? ''); setColor(o.color ?? ''); setSd(o.sd ?? ''); setSdSize(o.sdSize ?? 24);
     setGauges(o.gauges ?? []); setStatBoxes(o.statBoxes ?? (o.stats?.length ? legacyToBoxes(o.stats) : [])); setExtras(o.extras ?? []); setSkills(o.skills ?? []);
     setRelations(o.relations ?? []); setTabs(o.tabs ?? []);
     setImgMode(o.imgMode ?? 'stamp');
@@ -236,7 +237,7 @@ export function TCharForm({ editId }: { editId?: string }) {
       name: name.trim(), scenario: scenario.trim(), rule: rule.trim(), role: role.trim(),
       desc: '', faces: outFaces, imgMode,
       en: en.trim() || undefined, nick: nick.trim() || undefined,
-      intro: intro.trim() || undefined, sd: sd || undefined, sdSize,
+      intro: intro.trim() || undefined, color: color || undefined, sd: sd || undefined, sdSize,
       gauges: gauges.filter(g => g.name.trim()), statBoxes: statBoxes.filter(b => b.name.trim()),
       extras: extras.filter(x => x.label.trim()), skills: skills.filter(s => s.name.trim()),
       stats: undefined, statMax: undefined,   // 예전 능력치 막대는 위 능력치 칸으로 옮겨 졌다
@@ -267,13 +268,16 @@ export function TCharForm({ editId }: { editId?: string }) {
           <>
             <div className="ed-grid">
               <Fld label="Name"><KInput value={name} onChange={e => setName(e.target.value)} /></Fld>
-              <Fld label="한문 표기 (이름 아래에 나와요)"><KInput placeholder="(선택) 예: 青柳 律" value={nick} onChange={e => setNick(e.target.value)} /></Fld>
-              <Fld label="영문 이름"><KInput placeholder="(선택) 예: Aoyagi Ritsu" value={en} onChange={e => setEn(e.target.value)} /></Fld>
-              <Fld label="한 줄 소개 (이름 아래에 굵게)"><KInput placeholder='(선택) 예: "내 주먹과 대화하고 싶은가 보군."' value={intro} onChange={e => setIntro(e.target.value)} /></Fld>
+              <Fld label="한문 표기 (이름 아래에 나와요)"><KInput value={nick} onChange={e => setNick(e.target.value)} /></Fld>
+              <Fld label="영문 이름"><KInput value={en} onChange={e => setEn(e.target.value)} /></Fld>
+              <Fld label="한 줄 소개 (이름 아래에 굵게)"><KInput value={intro} onChange={e => setIntro(e.target.value)} /></Fld>
               {/* PL · GMPC · HO1 등 자유 표기 */}
               <Fld label="Role"><KInput value={role} onChange={e => setRole(e.target.value)} /></Fld>
               <Fld label="Scenario"><KInput value={scenario} onChange={e => setScenario(e.target.value)} /></Fld>
               <Fld label="Rule"><KInput value={rule} onChange={e => setRule(e.target.value)} /></Fld>
+            </div>
+            <div className="ed-card">
+              <ColorField label="대표색 (게시글의 강조 색)" value={color} onChange={setColor} />
             </div>
           </>
         )}

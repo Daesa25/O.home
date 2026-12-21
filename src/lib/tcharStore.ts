@@ -37,6 +37,7 @@ export interface TrpgChar {
   desc: string;              // 간단한 설명 (리치 에디터 HTML — 격리 렌더) — 예전 형식. 새로 쓸 때는 탭 내용을 쓴다
   en?: string;               // 영문 이름
   intro?: string;            // 한 줄 소개 (이름 아래 굵게)
+  color?: string;            // 대표색 — 게시글 안의 강조 색(능력치 칸·게이지·제목 바·탭 막대 등)
   sd?: string;               // SD 캐릭터 이미지 — 스탠딩 위에 작게 겹쳐 보인다
   sdSize?: number;           // SD 크기 (스탠딩 폭에 대한 %, 기본 24)
   gauges?: TcGauge[];        // 정보 탭 — 체력·마력·이성·행운 같은 게이지
